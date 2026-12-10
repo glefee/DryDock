@@ -1,0 +1,129 @@
+= Connexion, rôles et jetons
+
+Drydock délègue la connexion au fournisseur OpenID Connect de l'organisation et en tire le rôle de chacun. Une petite structure sans annuaire peut aussi utiliser des comptes internes, avec second facteur obligatoire : voir xref:security/authentication.adoc[].
+
+image::sign-in.png[L'écran de connexion de Drydock]
+
+== Rôles
+
+[cols="1,4"]
+|===
+|Rôle |Ce qu'il permet
+
+|Lecture
+|Consulter l'état du service, la documentation, ses propres jetons.
+
+|Opérateur
+|Tout ce que permet le rôle lecture, et consulter le journal d'audit.
+
+|Administrateur
+|Tout ce que permet le rôle opérateur, vérifier l'intégrité du journal d'audit, et couper ou bloquer l'accès d'une personne.
+|===
+
+Les rôles gagneront des droits à mesure que les fonctions arrivent : lancer une évaluation ou une remédiation sera réservé aux opérateurs, gérer les accès aux machines aux administrateurs.
+
+Le rôle d'une personne vient de ses groupes chez le fournisseur d'identité.
+Quelqu'un qui n'appartient à aucun groupe déclaré ne peut pas se connecter.
+
+== Configurer le fournisseur d'identité
+
+Chez le fournisseur, déclarer un client confidentiel avec :
+
+* l'adresse de retour `https://<adresse de Drydock>/auth/callback` ;
+* le flux à code d'autorisation, avec PKCE ;
+* une revendication listant les groupes de l'utilisateur dans le jeton d'identité.
+
+Côté Drydock, la configuration passe par des variables d'environnement :
+
+[cols="2,3"]
+|===
+|Variable |Rôle
+
+|`DRYDOCK_PUBLIC_URL`
+|Adresse à laquelle les utilisateurs joignent Drydock, en `https://`.
+
+|`DRYDOCK_SECRET_KEY`
+|Clé maîtresse qui chiffre les clés SSH : 32 octets aléatoires en base64 (`openssl rand -base64 32`). À sauvegarder à part de la base.
+
+|`DRYDOCK_SECRET_KEY_PREVIOUS`
+|Anciennes clés maîtresses, séparées par des virgules, encore lues pendant un changement de clé. Voir xref:operations/secret-key.adoc[].
+
+|`DRYDOCK_OIDC_ISSUER`
+|Adresse de l'émetteur OpenID Connect. Facultative : sans fournisseur, la connexion passe par les comptes internes.
+
+|`DRYDOCK_OIDC_CLIENT_ID`, `DRYDOCK_OIDC_CLIENT_SECRET`
+|Identifiant et secret du client déclaré chez le fournisseur.
+
+|`DRYDOCK_OIDC_GROUPS_CLAIM`
+|Nom de la revendication qui liste les groupes. `groups` par défaut.
+
+|`DRYDOCK_OIDC_SCOPES`
+|Portées demandées en plus de `openid`. `profile,email` par défaut ; certains fournisseurs exigent `groups` pour transmettre les groupes.
+
+|`DRYDOCK_ADMIN_GROUPS`
+|Groupes dont les membres sont administrateurs. Obligatoire avec un fournisseur d'identité.
+
+|`DRYDOCK_OPERATOR_GROUPS`, `DRYDOCK_VIEWER_GROUPS`
+|Groupes des opérateurs et des lecteurs. Facultatifs.
+
+|`DRYDOCK_SCAN_NETWORKS`
+|Réseaux qu'un scan peut atteindre, en blocs CIDR. Les plages privées par défaut. Voir xref:guides/network-scan.adoc[].
+
+|`DRYDOCK_TRUSTED_PROXIES`
+|Reverse proxies dont l'en-tête `X-Forwarded-For` désigne le client, en adresses ou blocs CIDR. Aucun par défaut : l'adresse inscrite au journal d'audit est alors celle du pair TCP. Voir xref:operations/install.adoc[].
+
+|`DRYDOCK_VULN_FEEDS`
+|`off` : le serveur ne lit aucun flux de vulnérabilités. `on` par défaut. Voir xref:guides/vulnerabilities.adoc[].
+
+|`DRYDOCK_OSV_URL`, `DRYDOCK_KEV_URL`, `DRYDOCK_EPSS_URL`, `DRYDOCK_EOL_URL`, `DRYDOCK_CVE_URL`
+|Adresse d'un miroir des avis OSV, du catalogue CISA KEV, des scores EPSS, de l'API endoflife.date et de l'API de la liste CVE. En `https` ; les sources publiques par défaut.
+
+|`DRYDOCK_SMTP_URL`, `DRYDOCK_SMTP_FROM`, `DRYDOCK_SMTP_USERNAME`, `DRYDOCK_SMTP_PASSWORD`
+|Serveur de courrier des alertes, en STARTTLS ou TLS. Aucun par défaut. Voir xref:guides/alerts.adoc[].
+
+|`DRYDOCK_REMEDIATION_SECOND_PERSON`
+|`true` : une remédiation est appliquée par une autre personne que celle qui l'a préparée. `false` par défaut. Voir xref:guides/remediate.adoc[].
+|===
+
+Les listes de groupes sont séparées par des virgules.
+Quand une personne appartient à plusieurs groupes, elle reçoit le rôle le plus élevé.
+
+Drydock refuse de démarrer si son adresse publique n'est pas en HTTPS, sauf sur la boucle locale.
+
+== Sessions
+
+Par défaut, une session se termine après 30 minutes sans activité, et dans tous les cas 8 heures après la connexion. Un administrateur règle ces durées dans _Réglages_ → _Authentification_ (xref:security/authentication.adoc#sessions[Durées de session]).
+Un changement de groupe prend effet à la connexion suivante.
+
+== Couper un accès sans attendre
+
+Un administrateur dispose de la page _Accès_, depuis son nom en haut de page.
+Elle liste les personnes qui se sont déjà connectées, avec leurs sessions et leurs jetons actifs.
+
+Couper l'accès::
+Ferme toutes les sessions de la personne et révoque tous ses jetons, immédiatement.
+Elle peut se reconnecter si ses groupes le lui permettent encore.
+
+Bloquer::
+Coupe l'accès de la même façon, et refuse toute nouvelle connexion jusqu'au déblocage.
+À utiliser quand le retrait du groupe chez le fournisseur d'identité ne peut pas attendre.
+
+Un administrateur ne peut pas bloquer son propre compte.
+
+image::access.png[La page Accès, avec les sessions et les jetons de chaque personne]
+
+== Jetons d'API
+
+Un jeton permet à un script ou à la ligne de commande d'agir en votre nom.
+Il se crée dans l'interface, depuis votre nom en haut de page, puis _Jetons d'API_.
+
+* Le jeton est affiché une seule fois, à sa création. Drydock n'en garde qu'une empreinte.
+* Il a son propre rôle, au plus égal au vôtre : donnez-lui le plus faible qui suffit.
+* Il expire toujours, au plus tard un an après sa création.
+* Un jeton ne peut pas créer d'autres jetons.
+* Révoquer un jeton prend effet immédiatement.
+
+image::api-tokens.png[Un jeton qui vient d'être créé, affiché une seule fois]
+
+Un jeton commence par `ddk_`, ce qui permet aux outils de détection de secrets de le reconnaître.
+Pour s'en servir en ligne de commande, voir xref:guides/cli.adoc[].

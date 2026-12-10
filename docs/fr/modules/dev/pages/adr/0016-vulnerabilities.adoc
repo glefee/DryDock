@@ -1,0 +1,36 @@
+= ADR 16 — Vulnérabilités : les avis des distributions, comparés comme le gestionnaire de paquets
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-30
+
+== Contexte
+
+Rapprocher un paquet d'une CVE par son nom et sa version amont, comme le fait une recherche dans la base NVD, produit des fausses alertes sur toute distribution qui rétroporte ses correctifs, c'est-à-dire toutes celles que Drydock vise.
+
+== Décision
+
+Source::
+* Les vulnérabilités viennent des *avis des distributions*, lus au format OSV : chaque avis donne, par version de distribution, le paquet touché et la première version corrigée *par la distribution*.
+* EPSS et le catalogue CISA KEV servent à classer, pas à détecter.
+* Seuls les avis des versions de distribution présentes dans le parc sont conservés.
+
+Rapprochement::
+* La version installée est comparée à la version corrigée avec l'algorithme du gestionnaire de paquets : `rpm`, `dpkg` ou `apk`. Ces trois comparaisons sont écrites en Go et vérifiées contre 1 800 paires ordonnées par les vrais outils, figées dans le dépôt.
+* Le nom rapproché est celui que l'avis emploie : le paquet binaire pour la famille RHEL, le paquet source pour Debian et Alpine.
+* Pour le noyau d'une machine `rpm`, la version comparée est celle qui tourne.
+* Les constats sont recalculés à chaque relevé logiciel et à chaque lecture des flux ; ils ne sont jamais modifiés à la main.
+
+Classement::
+* Exploitation constatée (KEV), puis probabilité d'exploitation (EPSS), puis gravité (CVSS 3, calculé à partir du vecteur de l'avis).
+
+Acceptation de risque::
+* Mêmes règles que les dérogations : justification, échéance à un an au plus, approbation par un administrateur autre que l'auteur.
+
+== Conséquences
+
+* Un correctif rétroporté n'est pas signalé à tort.
+* Le serveur ouvre des connexions sortantes vers trois sources publiques. Elles se coupent ou se redirigent vers un miroir par la configuration.
+* Rocky Linux et AlmaLinux ne publient un avis qu'avec le correctif : une faille connue et non corrigée par la distribution n'apparaît pas. Combler ce manque demanderait les données de Red Hat (CSAF/VEX), plus lourdes.
+* RHEL, Ubuntu et SUSE restent à ajouter : chacun a son nommage de versions.
+* Les logiciels installés hors gestionnaire de paquets ne sont pas couverts.

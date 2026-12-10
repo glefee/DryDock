@@ -1,0 +1,64 @@
+= Déroger à une règle et suivre la dérive
+
+Une dérogation est un écart accepté : une règle en échec que l'on choisit de ne pas corriger, pour une raison écrite et jusqu'à une date donnée.
+La règle reste visible dans les rapports, marquée _Dérogée_, et sort du score.
+
+== Demander une dérogation
+
+Dans le rapport d'une machine, ouvrez une règle en échec et remplissez _Demander une dérogation_.
+La demande exige le rôle opérateur.
+
+image::waiver-request.png[La demande de dérogation, sous le détail d'une règle en échec]
+
+[cols="1,3"]
+|===
+|Champ |Règle
+
+|Justification
+|Obligatoire, 10 caractères au moins. Écrivez pourquoi l'écart est accepté et ce qui le compense.
+
+|Échéance
+|Obligatoire, dans le futur, à un an au plus. Une dérogation se réexamine au moins une fois par an.
+
+|Portée
+|Cette machine, ou l'un de ses groupes. Une dérogation de groupe couvre toutes les machines du groupe, présentes et à venir.
+|===
+
+L'interface et l'API appliquent les mêmes règles : une demande sans justification ou sans échéance est refusée.
+
+== Approuver
+
+Une demande ne change rien tant qu'elle n'est pas approuvée.
+L'approbation se fait dans _Conformité_, zone _Dérogations_, par un administrateur *autre que l'auteur de la demande*.
+
+image::waivers.png[La liste des dérogations et leur état]
+
+Un administrateur ne peut donc pas s'accorder seul une dérogation : il faut deux personnes.
+L'auteur et l'approbateur sont enregistrés sur la dérogation et dans le journal d'audit.
+
+Un administrateur, ou l'auteur, peut refuser une demande ou mettre fin à une dérogation en vigueur.
+
+== Effet sur les rapports
+
+Les dérogations s'appliquent à la date du jour, sur tous les rapports de la machine :
+
+* une règle dérogée est comptée à part, ni conforme ni en échec, et sort du score comme une règle non applicable ;
+* le rapport affiche sa justification, son échéance et son approbateur ;
+* le score d'OpenSCAP, sans dérogation, reste indiqué sous le score ;
+* à l'échéance, ou dès qu'il est mis fin à la dérogation, la règle réapparaît en échec, sans nouvelle évaluation.
+
+Une dérogation ne couvre qu'une règle en échec.
+Elle est liée à une baseline : charger une nouvelle version de la baseline demande de redemander les dérogations.
+
+== Suivre la dérive
+
+Chaque rapport est comparé au précédent de la même machine pour le même profil.
+Drydock indique le nombre de régressions, les règles conformes qui ne le sont plus, et de corrections ; une règle en régression est étiquetée dans la liste.
+
+Le nombre de régressions est inscrit au journal d'audit avec chaque évaluation.
+
+== Ce qui n'est pas encore pris en charge
+
+* L'alerte par courriel lors d'une régression ou à l'approche d'une échéance : elle arrive avec les notifications.
+* La courbe du score dans le temps et la comparaison de deux rapports quelconques.
+* Les fichiers d'ajustement (_tailoring_).

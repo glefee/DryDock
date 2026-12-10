@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drydock — Authentification</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <nav class="states" aria-label="États de la maquette">
+    <span class="label">Maquette</span>
+    <a href="?state=overview">Vue d'ensemble</a>
+    <a href="?state=ldap">Modifier l'annuaire LDAP</a>
+    <a href="?state=pending">Changement à approuver</a>
+    <a href="?state=solo">Administrateur seul</a>
+    <a href="?state=local">Comptes internes</a>
+    <a href="?state=keys">Mes facteurs</a>
+    <a href="?state=login">Page de connexion</a>
+    <a href="?state=loginkey">Connexion par clé</a>
+  </nav>
+
+  <header class="tb" data-state="overview ldap pending local solo keys">
+    <div class="tb-top">
+      <a class="brand" href="#">▣ DRYDOCK</a>
+      <span></span>
+      <div class="tb-tools">
+        <span>Alice Martin <span class="role">Administrateur</span></span>
+        <a href="#">Accès</a>
+        <a href="#" class="on">Réglages</a>
+        <a href="#">Jetons d'API</a>
+        <button type="button" id="theme">Nuit</button>
+      </div>
+    </div>
+    <nav class="tabs">
+      <a href="dashboard.html"><span class="mono">01</span> Tableau de bord</a>
+      <a href="#"><span class="mono">02</span> Urgences</a>
+      <a href="#"><span class="mono">03</span> Conformité</a>
+      <a href="#"><span class="mono">04</span> Vulnérabilités</a>
+      <a href="#"><span class="mono">05</span> Cycle de vie</a>
+      <a href="#"><span class="mono">06</span> Inventaire</a>
+      <a href="#"><span class="mono">07</span> Activité</a>
+      <a href="#"><span class="mono">08</span> Documentation</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ===================== Overview ===================== -->
+    <section class="zone" data-state="overview pending solo" aria-labelledby="auth-title">
+      <div class="zone-head">
+        <span class="zone-ref">C1</span>
+        <h1 id="auth-title" class="zone-title"><span class="term" data-tip="Les façons de se connecter à Drydock, et le rôle que chacune donne. Réservé aux administrateurs ; chaque changement demande l'accord d'un second administrateur et est inscrit au journal d'audit.">Authentification</span></h1>
+        <p class="zone-sub">Comment les personnes se connectent, et avec quel rôle</p>
+      </div>
+
+      <div class="pending" data-state="pending" role="region" aria-labelledby="pending-title">
+        <h3 id="pending-title"><span class="mark warning"></span>Changement en attente : activer l'annuaire LDAP</h3>
+        <p class="hint">Proposé par <b>Oscar Petit</b> (administrateur) aujourd'hui à 09:42. Il prend effet dès qu'un autre administrateur l'approuve, et expire sans effet dans 24 heures.</p>
+        <div class="diff">
+          <span class="head">Réglage</span><span class="head">Actuel</span><span class="head">Proposé</span>
+          <span>Annuaire LDAP</span><span class="was">Désactivé</span><span class="now">Activé</span>
+          <span>Serveur</span><span class="was">—</span><span class="now"><code>ldaps://annuaire.exemple.fr:636</code></span>
+          <span>Base des utilisateurs</span><span class="was">—</span><span class="now"><code>ou=people,dc=exemple,dc=fr</code></span>
+          <span>Groupe → Administrateur</span><span class="was">—</span><span class="now"><code>cn=drydock-admins,ou=groups,…</code></span>
+          <span>Groupe → Opérateur</span><span class="was">—</span><span class="now"><code>cn=exploitation,ou=groups,…</code></span>
+        </div>
+        <ul class="checks">
+          <li><span class="mark good"></span><span>Test de connexion réussi par Oscar Petit à 09:40 : compte <code>o.petit</code> reconnu, rôle Administrateur.</span></li>
+          <li><span class="mark good"></span><span>Certificat du serveur vérifié : émis par <code>AC Interne Exemple</code>, valable jusqu'au 3 mars 2028.</span></li>
+          <li><span class="mark good"></span><span>OpenID Connect reste actif : personne ne perd l'accès.</span></li>
+        </ul>
+        <div class="actions">
+          <button type="button" class="action primary">Approuver après une nouvelle authentification</button>
+          <button type="button" class="action">Refuser</button>
+          <span class="hint">L'auteur d'un changement ne peut pas l'approuver.</span>
+        </div>
+      </div>
+
+      <div class="pending" data-state="solo" role="note" aria-labelledby="solo-title">
+        <h3 id="solo-title"><span class="mark warning"></span>Vous êtes le seul administrateur</h3>
+        <p class="hint">Personne ne peut approuver vos changements : ils s'appliquent dès que vous les validez, avec ces protections à la place du second accord :</p>
+        <ul class="checks">
+          <li><span class="mark good"></span><span>Nouvelle authentification juste avant d'appliquer, même si la session est récente.</span></li>
+          <li><span class="mark good"></span><span>Test réussi obligatoire, et refus de tout changement qui vous ferait perdre l'accès.</span></li>
+          <li><span class="mark good"></span><span>Courriel immédiat à l'adresse de l'instance, et inscription au journal d'audit.</span></li>
+          <li><span class="mark good"></span><span>En cas de blocage, la commande de secours sur le serveur rétablit l'accès.</span></li>
+        </ul>
+        <p class="note">Dès qu'un second administrateur se connecte, les quatre yeux s'appliquent d'eux-mêmes. Retirer l'avant-dernier administrateur demande lui-même l'accord des deux.</p>
+      </div>
+
+      <div class="summary">
+        <div>
+          <span class="label"><span class="term" data-tip="Les méthodes que la page de connexion propose aujourd'hui.">Méthodes actives</span></span>
+          <strong><span class="mark good"></span>OpenID Connect</strong>
+          <span class="hint">1 sur 3 · 42 personnes connues</span>
+        </div>
+        <div>
+          <span class="label"><span class="term" data-tip="Dès qu'il y a deux administrateurs actifs, tout changement de l'authentification attend l'accord d'un second, authentifié depuis moins de 15 minutes. Avec un seul administrateur, le changement s'applique après une nouvelle authentification et un test réussi, et un courriel le signale.">Quatre yeux</span></span>
+          <strong data-state="overview pending"><span class="mark good"></span>Exigés</strong>
+          <span class="hint" data-state="overview pending">3 administrateurs peuvent approuver</span>
+          <strong data-state="solo"><span class="mark warning"></span>Un seul administrateur</strong>
+          <span class="hint" data-state="solo">Les changements s'appliquent sans second accord</span>
+        </div>
+        <div>
+          <span class="label"><span class="term" data-tip="Si plus personne ne peut se connecter, un administrateur du serveur crée un lien de connexion à usage unique avec cette commande. L'usage est inscrit au journal d'audit.">Accès de secours</span></span>
+          <strong><code>drydock auth recover</code></strong>
+          <span class="hint">Sur le serveur, jamais utilisé</span>
+        </div>
+      </div>
+
+      <div class="methods">
+        <article class="method active" aria-labelledby="m-oidc">
+          <h3 id="m-oidc"><span class="term" data-tip="Délègue la connexion au fournisseur d'identité de l'entreprise (Keycloak, Entra ID, Okta…), avec son second facteur et son authentification unique.">OpenID Connect</span> <span class="state"><span class="mark good"></span>Active</span></h3>
+          <dl class="facts">
+            <dt>Fournisseur</dt><dd><code>https://sso.exemple.fr/realms/si</code></dd>
+            <dt>Client</dt><dd><code>drydock</code></dd>
+            <dt><span class="term" data-tip="Champ du jeton d'identité qui porte les groupes de la personne ; il détermine son rôle.">Groupes</span></dt><dd>revendication <code>groups</code></dd>
+            <dt>Dernière connexion</dt><dd>il y a 6 minutes</dd>
+          </dl>
+          <p class="lock">Défini par l'environnement du serveur (<code>DRYDOCK_OIDC_*</code>) : modifiable seulement dans sa configuration. L'interface le montre, sans le secret.</p>
+          <div class="actions"><button type="button" class="action">Tester la connexion</button></div>
+        </article>
+
+        <article class="method" aria-labelledby="m-ldap">
+          <h3 id="m-ldap"><span class="term" data-tip="Vérifie l'identifiant et le mot de passe auprès de l'annuaire de l'entreprise (OpenLDAP, Active Directory, FreeIPA). Le rôle vient des groupes de l'annuaire.">Annuaire LDAP</span> <span class="state"><span class="mark off"></span>Désactivé</span></h3>
+          <dl class="facts">
+            <dt>Serveur</dt><dd>—</dd>
+            <dt>Chiffrement</dt><dd>LDAPS ou StartTLS, toujours</dd>
+            <dt>Second facteur</dt><dd>celui de Drydock (TOTP ou clé)</dd>
+          </dl>
+          <p class="hint">Pour Active Directory sans fournisseur OpenID Connect.</p>
+          <div class="actions"><a class="action" href="?state=ldap">Configurer</a></div>
+        </article>
+
+        <article class="method" aria-labelledby="m-local">
+          <h3 id="m-local"><span class="term" data-tip="Comptes créés dans Drydock, pour une petite structure sans annuaire. Mot de passe haché avec Argon2id, second facteur obligatoire.">Comptes internes</span> <span class="state"><span class="mark off"></span>Désactivés</span></h3>
+          <dl class="facts">
+            <dt>Mot de passe</dt><dd>14 caractères au moins, haché Argon2id</dd>
+            <dt>Second facteur</dt><dd>obligatoire : TOTP ou clé de sécurité</dd>
+            <dt>Oubli</dt><dd>un administrateur réinitialise ; jamais par courriel</dd>
+          </dl>
+          <p class="hint">Pour les petites structures sans annuaire.</p>
+          <div class="actions"><a class="action" href="?state=local">Configurer</a></div>
+        </article>
+      </div>
+    </section>
+
+    <div class="split" data-state="overview pending solo">
+      <section class="zone" aria-labelledby="roles-title">
+        <div class="zone-head">
+          <span class="zone-ref">C2</span>
+          <h2 id="roles-title" class="zone-title"><span class="term" data-tip="Le rôle d'une personne vient de ses groupes, à chaque connexion. Une personne sans groupe reconnu ne peut pas se connecter.">Rôles par groupe</span></h2>
+          <p class="zone-sub">Recalculés à chaque connexion</p>
+        </div>
+        <table>
+          <thead><tr><th>Groupe</th><th>Source</th><th>Rôle</th><th class="end">Personnes</th></tr></thead>
+          <tbody>
+            <tr><td><code>drydock-admins</code></td><td>OpenID Connect</td><td>Administrateur</td><td class="end"><span data-state="overview pending">3</span><span data-state="solo">1</span></td></tr>
+            <tr><td><code>exploitation</code></td><td>OpenID Connect</td><td>Opérateur</td><td class="end">11</td></tr>
+            <tr><td><code>securite</code></td><td>OpenID Connect</td><td>Opérateur</td><td class="end">4</td></tr>
+            <tr><td><code>direction-si</code></td><td>OpenID Connect</td><td>Lecteur</td><td class="end">24</td></tr>
+            <tr><td colspan="2" class="hint">Aucun groupe reconnu</td><td>Pas d'accès</td><td class="end">—</td></tr>
+          </tbody>
+        </table>
+        <p class="lock">Les groupes d'administrateurs viennent de <code>DRYDOCK_ADMIN_GROUPS</code> : l'interface ne peut pas retirer le dernier groupe d'administrateurs.</p>
+      </section>
+
+      <section class="zone" aria-labelledby="policy-title">
+        <div class="zone-head">
+          <span class="zone-ref">C3</span>
+          <h2 id="policy-title" class="zone-title"><span class="term" data-tip="Règles qui s'appliquent à toutes les méthodes. Les valeurs en gris sont des planchers de sécurité que l'interface ne permet pas d'assouplir.">Sessions et protections</span></h2>
+        </div>
+        <div class="policy">
+          <label class="row"><span class="term" data-tip="Au-delà, la personne doit se reconnecter, même si elle est active.">Durée maximale d'une session (heures)</span><input type="number" value="8" min="1" max="12"></label>
+          <label class="row"><span class="term" data-tip="Une session sans activité pendant ce temps est fermée.">Fermeture après inactivité (minutes)</span><input type="number" value="30" min="5" max="120"></label>
+          <div class="row"><span class="term" data-tip="Appliquer une remédiation ou approuver un changement d'authentification demande une connexion de moins de 15 minutes.">Authentification récente pour les actions sensibles</span><span class="fixed">15 min</span></div>
+          <div class="row"><span class="term" data-tip="Comptes internes et annuaire : après 5 échecs, le compte attend 15 minutes, puis le délai double. Un administrateur peut le débloquer.">Blocage après échecs</span><span class="fixed">5 essais · 15 min</span></div>
+          <div class="row"><span class="term" data-tip="Comptes internes et annuaire LDAP : un second facteur est demandé à chaque connexion. OpenID Connect s'en remet au fournisseur.">Second facteur</span><span class="fixed">obligatoire</span></div>
+        </div>
+        <div class="actions spaced"><button type="button" class="action" data-state="overview pending">Proposer ces valeurs</button><span class="hint" data-state="overview pending">Un second administrateur les approuvera.</span><button type="button" class="action" data-state="solo">Appliquer ces valeurs</button><span class="hint" data-state="solo">Après une nouvelle authentification.</span></div>
+      </section>
+    </div>
+
+    <!-- ===================== LDAP editor ===================== -->
+    <section class="zone" data-state="ldap solo" aria-labelledby="ldap-title">
+      <div class="zone-head">
+        <span class="zone-ref">C1</span>
+        <h1 id="ldap-title" class="zone-title"><span class="term" data-tip="Connexion par identifiant et mot de passe de l'annuaire. Drydock ne garde aucun mot de passe d'utilisateur ; seul le mot de passe du compte de service est stocké, chiffré.">Annuaire LDAP</span></h1>
+        <p class="zone-sub"><a href="?state=overview">← Authentification</a></p>
+      </div>
+      <div class="editor">
+        <form class="form">
+          <fieldset>
+            <legend class="label">Serveur</legend>
+            <label class="field"><span class="term" data-tip="ldaps:// sur le port 636, ou ldap:// avec StartTLS obligatoire. Une connexion en clair est refusée.">Adresse</span><span><input value="ldaps://annuaire.exemple.fr:636"><small>Plusieurs adresses séparées par des espaces : la suivante sert si la première ne répond pas.</small></span></label>
+            <label class="field"><span class="term" data-tip="Le certificat du serveur est toujours vérifié. Collez ici l'autorité interne qui l'a émis, si elle n'est pas connue du système.">Autorité de certification</span><span><textarea>-----BEGIN CERTIFICATE-----
+MIIBszCCAVmgAwIBAgIUX…(AC Interne Exemple)
+-----END CERTIFICATE-----</textarea></span></label>
+          </fieldset>
+          <fieldset>
+            <legend class="label">Compte de service</legend>
+            <label class="field"><span class="term" data-tip="Compte en lecture seule qui cherche les personnes et leurs groupes. La connexion anonyme est refusée.">DN du compte</span><span><input value="uid=svc-drydock,ou=services,dc=exemple,dc=fr"></span></label>
+            <div class="field"><span class="term" data-tip="Chiffré comme les clés SSH, jamais réaffiché. Le remplacer n'affiche pas l'ancien.">Mot de passe</span><span class="secret"><span>•••••••••• enregistré, chiffré</span><button type="button" class="action">Remplacer</button></span></div>
+          </fieldset>
+          <fieldset>
+            <legend class="label">Personnes et groupes</legend>
+            <label class="field"><span class="term" data-tip="Branche où chercher les personnes.">Base des utilisateurs</span><span><input value="ou=people,dc=exemple,dc=fr"></span></label>
+            <label class="field"><span class="term" data-tip="Attribut qui porte l'identifiant saisi : uid pour OpenLDAP et FreeIPA, sAMAccountName pour Active Directory.">Attribut d'identifiant</span><span><select><option>uid</option><option>sAMAccountName</option><option>userPrincipalName</option><option>mail</option></select></span></label>
+            <label class="field"><span class="term" data-tip="Ne retient que les comptes actifs. L'identifiant saisi est échappé avant d'être inséré : il ne peut pas modifier le filtre.">Filtre</span><span><input value="(&amp;(objectClass=person)(!(nsAccountLock=TRUE)))"></span></label>
+            <label class="field"><span class="term" data-tip="Attribut de la personne qui liste ses groupes (memberOf), ou recherche des groupes qui la contiennent.">Groupes</span><span><select><option>Attribut memberOf de la personne</option><option>Groupes dont elle est membre (member, uniqueMember)</option></select><small>Groupes imbriqués d'Active Directory suivis.</small></span></label>
+          </fieldset>
+          <fieldset>
+            <legend class="label">Rôles</legend>
+            <label class="field"><span>Administrateur</span><input value="cn=drydock-admins,ou=groups,dc=exemple,dc=fr"></label>
+            <label class="field"><span>Opérateur</span><input value="cn=exploitation,ou=groups,dc=exemple,dc=fr"></label>
+            <label class="field"><span>Lecteur</span><input value="cn=direction-si,ou=groups,dc=exemple,dc=fr"></label>
+          </fieldset>
+        </form>
+
+        <aside class="panel" aria-labelledby="test-title">
+          <h3 id="test-title"><span class="term" data-tip="Un essai avec un vrai compte, sans ouvrir de session. Obligatoire avant de proposer l'activation : on n'active pas une méthode qu'on n'a pas vue fonctionner.">Tester avant d'activer</span></h3>
+          <label class="field" style="grid-template-columns: 1fr"><span>Identifiant de test</span><input value="o.petit"></label>
+          <label class="field" style="grid-template-columns: 1fr"><span>Mot de passe</span><input type="password" value="xxxxxxxxxxxx"></label>
+          <button type="button" class="action">Lancer le test</button>
+          <ul class="checks" aria-label="Résultat du test">
+            <li><span class="mark good"></span><span>Connexion chiffrée en TLS 1.3<small>Certificat vérifié, émis par AC Interne Exemple.</small></span></li>
+            <li><span class="mark good"></span><span>Compte de service accepté</span></li>
+            <li><span class="mark good"></span><span>Personne trouvée : <code>uid=o.petit,ou=people,…</code></span></li>
+            <li><span class="mark good"></span><span>Mot de passe vérifié</span></li>
+            <li><span class="mark good"></span><span>Groupes : <code>drydock-admins</code>, <code>exploitation</code><small>Rôle donné : Administrateur.</small></span></li>
+          </ul>
+          <p class="note">Aucun mot de passe d'utilisateur n'est conservé, ni inscrit au journal.</p>
+          <h3>Avant d'enregistrer</h3>
+          <ul class="checks">
+            <li><span class="mark good"></span><span>Un administrateur au moins pourra se connecter par cette méthode.</span></li>
+            <li><span class="mark good"></span><span>Vous gardez votre accès : votre session passe par OpenID Connect, qui reste actif.</span></li>
+            <li><span class="mark good"></span><span>Authentification récente : il y a 4 minutes.</span></li>
+          </ul>
+          <div class="actions">
+            <a class="action primary" href="?state=pending" data-state="ldap">Proposer l'activation</a>
+            <a class="action primary" href="#" data-state="solo">S'authentifier et activer</a>
+            <a class="action" href="?state=overview">Annuler</a>
+          </div>
+          <p class="note warn" data-state="ldap">Le changement attendra l'accord d'un second administrateur.</p>
+          <p class="note warn" data-state="solo">Seul administrateur : le changement s'applique tout de suite, après une nouvelle authentification. Un courriel le signale.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== Local accounts ===================== -->
+    <section class="zone" data-state="local" aria-labelledby="local-title">
+      <div class="zone-head">
+        <span class="zone-ref">C1</span>
+        <h1 id="local-title" class="zone-title"><span class="term" data-tip="Comptes créés dans Drydock. Pensés pour une petite structure sans annuaire ni fournisseur d'identité.">Comptes internes</span></h1>
+        <p class="zone-sub"><a href="?state=overview">← Authentification</a></p>
+      </div>
+      <div class="split">
+        <div>
+          <table>
+            <thead><tr><th>Personne</th><th>Rôle</th><th><span class="term" data-tip="Le second facteur est obligatoire : un compte sans second facteur enregistré ne peut que terminer son inscription.">Second facteur</span></th><th>Dernière connexion</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Alice Martin<br><span class="hint">a.martin</span></td><td>Administrateur</td><td><span class="mark good"></span>Clé de sécurité, TOTP</td><td>il y a 4 min</td><td class="end"><button type="button" class="action">Réinitialiser</button></td></tr>
+              <tr><td>Oscar Petit<br><span class="hint">o.petit</span></td><td>Administrateur</td><td><span class="mark good"></span>TOTP</td><td>hier</td><td class="end"><button type="button" class="action">Réinitialiser</button></td></tr>
+              <tr><td>Victor Roux<br><span class="hint">v.roux</span></td><td>Lecteur</td><td><span class="mark warning"></span>Inscription en cours</td><td>—</td><td class="end"><button type="button" class="action">Nouveau lien</button></td></tr>
+              <tr><td>Nora Blanc<br><span class="hint">n.blanc</span></td><td>Opérateur</td><td><span class="mark critical"></span>Bloqué : 5 échecs</td><td>il y a 3 jours</td><td class="end"><button type="button" class="action">Débloquer</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <aside class="panel" aria-labelledby="invite-title">
+          <h3 id="invite-title"><span class="term" data-tip="Drydock ne choisit ni n'envoie de mot de passe. Il crée un lien d'inscription à usage unique, que vous transmettez à la personne par un canal de votre choix.">Ajouter une personne</span></h3>
+          <label class="field" style="grid-template-columns: 1fr"><span>Nom</span><input value="Zoé Garnier"></label>
+          <label class="field" style="grid-template-columns: 1fr"><span>Identifiant</span><input value="z.garnier"></label>
+          <label class="field" style="grid-template-columns: 1fr"><span>Rôle</span><select><option>Lecteur</option><option selected>Opérateur</option><option>Administrateur</option></select></label>
+          <button type="button" class="action primary">Créer le lien d'inscription</button>
+          <p class="note">Le lien vaut 24 heures et une seule fois. La personne y choisit son mot de passe, puis enregistre son second facteur avant tout accès.</p>
+          <p class="note warn">Créer un administrateur attend l'accord d'un second administrateur.</p>
+          <h3>Règles des mots de passe</h3>
+          <ul class="checks">
+            <li><span class="mark good"></span><span>14 caractères au moins, sans autre contrainte de composition</span></li>
+            <li><span class="mark good"></span><span>Refusé s'il figure dans la liste de mots de passe compromis fournie avec Drydock</span></li>
+            <li><span class="mark good"></span><span>Haché avec Argon2id ; jamais réaffiché, jamais envoyé par courriel</span></li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== Own factors ===================== -->
+    <section class="zone" data-state="keys" aria-labelledby="keys-title">
+      <div class="zone-head">
+        <span class="zone-ref">S1</span>
+        <h1 id="keys-title" class="zone-title"><span class="term" data-tip="Les seconds facteurs de votre compte interne ou d'annuaire. Un compte OpenID Connect gère les siens chez son fournisseur.">Mes seconds facteurs</span></h1>
+        <p class="zone-sub">Compte <code>a.martin</code> · Administrateur</p>
+      </div>
+      <div class="split">
+        <div>
+          <table>
+            <thead><tr><th>Facteur</th><th><span class="term" data-tip="Le nom que vous avez donné à la clé, pour la reconnaître. Drydock ne garde que sa clé publique.">Nom</span></th><th>Ajouté</th><th><span class="term" data-tip="Dernière connexion où ce facteur a servi.">Dernier usage</span></th><th></th></tr></thead>
+            <tbody>
+              <tr><td><span class="mark good"></span>Clé de sécurité</td><td>YubiKey bureau</td><td>3 déc. 2026</td><td>il y a 4 min</td><td class="end"><button type="button" class="action">Retirer</button></td></tr>
+              <tr><td><span class="mark good"></span>Clé de sécurité</td><td>YubiKey secours (coffre)</td><td>3 déc. 2026</td><td>jamais</td><td class="end"><button type="button" class="action">Retirer</button></td></tr>
+              <tr><td><span class="mark good"></span>Application TOTP</td><td>—</td><td>12 nov. 2026</td><td>hier</td><td class="end"><span class="hint">un administrateur la réinitialise</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <aside class="panel" aria-labelledby="addkey-title">
+          <h3 id="addkey-title"><span class="term" data-tip="Clé USB ou NFC (FIDO2), ou clé d'accès de l'ordinateur ou du téléphone. Elle sert de second facteur, après le mot de passe, et résiste à l'hameçonnage : elle ne répond qu'à l'adresse de ce Drydock.">Ajouter une clé de sécurité</span></h3>
+          <label class="field" style="grid-template-columns: 1fr"><span>Nom de la clé</span><input value="YubiKey bureau"></label>
+          <button type="button" class="action primary">Enregistrer la clé</button>
+          <p class="note">Demande une connexion de moins de 15 minutes. Le navigateur vous demande ensuite de toucher la clé.</p>
+          <p class="note warn">Enregistrez deux clés, ou gardez l'application TOTP : une clé perdue ne se remplace que par une réinitialisation.</p>
+          <h3>Ce que Drydock garde</h3>
+          <ul class="checks">
+            <li><span class="mark good"></span><span>La clé publique et un compteur ; jamais de secret de la clé</span></li>
+            <li><span class="mark good"></span><span>Liée à l'adresse de ce Drydock : une page imitée n'obtient rien</span></li>
+            <li><span class="mark good"></span><span>Ajout et retrait au journal d'activité, avec un courriel à la personne</span></li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== Sign-in page ===================== -->
+    <div class="signin" data-state="login loginkey" role="region" aria-labelledby="signin-title">
+      <header>
+        <div class="brand" style="padding: 0; border: 0">▣ DRYDOCK</div>
+        <h1 id="signin-title">Se connecter</h1>
+      </header>
+      <section>
+        <a class="action primary" href="#">Se connecter avec l'authentification unique</a>
+        <span class="hint">Fournisseur de l'entreprise : <code>sso.exemple.fr</code></span>
+      </section>
+      <section>
+        <div class="or">ou avec l'annuaire</div>
+        <div class="steps-line"><b>1 · Identifiant</b><span>2 · Second facteur</span></div>
+        <label>Identifiant<input value="o.petit" autocomplete="username"></label>
+        <label>Mot de passe<input type="password" value="xxxxxxxxxxxx" autocomplete="current-password"></label>
+        <button type="button" class="action">Continuer</button>
+      </section>
+      <section data-state="loginkey">
+        <div class="steps-line"><span>1 · Identifiant</span><b>2 · Second facteur</b></div>
+        <span>Touchez votre clé de sécurité</span>
+        <p class="hint">Le navigateur attend la clé enregistrée pour <code>o.petit</code>.</p>
+        <button type="button" class="action primary">Utiliser ma clé de sécurité</button>
+        <button type="button" class="action">Saisir plutôt un code TOTP</button>
+        <p class="hint">Après 5 échecs, le compte attend 15 minutes. Clé perdue : demandez à un administrateur.</p>
+      </section>
+      <section data-state="login">
+        <div class="steps-line"><span>1 · Identifiant</span><b>2 · Second facteur</b></div>
+        <span>Code de votre application d'authentification</span>
+        <div class="code"><input value="4"><input value="1"><input value="7"><input><input><input></div>
+        <button type="button" class="action">Utiliser plutôt ma clé de sécurité</button>
+        <p class="hint">Après 5 échecs, le compte attend 15 minutes. Mot de passe oublié : demandez à un administrateur.</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="auth.js"></script>
+</body>
+</html>

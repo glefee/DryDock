@@ -1,0 +1,62 @@
+= Journal d'audit
+
+Le journal d'audit répond à une question : qui a fait quoi, quand, d'où, et avec quel résultat.
+Il se consulte dans la section _Activité_ de l'interface, réservée aux opérateurs et aux administrateurs.
+
+image::audit-log.png[Le journal d'audit et le résultat de sa vérification]
+
+== Ce qui est inscrit
+
+[cols="2,4"]
+|===
+|Action |Inscrite quand
+
+|Connexion
+|Une personne se connecte, ou sa connexion est refusée ou échoue.
+
+|Déconnexion
+|Une personne se déconnecte.
+
+|Création d'un jeton
+|Un jeton d'API est créé, ou sa création est refusée parce qu'il dépasserait le rôle de son auteur.
+
+|Révocation d'un jeton
+|Un jeton d'API est révoqué.
+
+|Accès coupé, compte bloqué ou débloqué
+|Un administrateur coupe l'accès d'une personne, la bloque ou la débloque.
+
+|Inventaire
+|Une clé SSH, un groupe ou une machine est créé, modifié, supprimé ou archivé ; une machine est testée ; une clé d'hôte est validée.
+
+|Accès refusé
+|Une opération est refusée à quelqu'un d'authentifié : rôle insuffisant, jeton là où une session est exigée, requête venue d'un autre site.
+
+|Vérification du journal
+|Un administrateur vérifie l'intégrité du journal.
+|===
+
+Chaque entrée indique l'auteur, l'objet, le résultat et l'adresse d'où venait la requête.
+Aucun secret n'est jamais inscrit : un jeton y figure par son identifiant, pas par sa valeur.
+
+== Pourquoi on peut s'y fier
+
+Ajout seul::
+La base de données refuse elle-même toute modification, suppression ou vidage du journal.
+
+Chaîne d'empreintes::
+Chaque entrée contient l'empreinte de la précédente.
+Modifier ou retirer une entrée, même en contournant la protection de la base, rompt toutes les empreintes qui suivent.
+
+Indissociable de l'action::
+Une action et son entrée au journal sont enregistrées ensemble.
+Si l'entrée ne peut pas être écrite, l'action n'a pas lieu.
+
+Vérification::
+Un administrateur peut recalculer toute la chaîne, depuis l'interface ou par `drydock audit verify`.
+La vérification indique la première entrée qui ne s'enchaîne plus.
+
+== Limites
+
+* La chaîne détecte une altération ; elle ne l'empêche pas pour quelqu'un qui a la main sur la base, et ne détecte pas la suppression des dernières entrées. Exporter régulièrement l'empreinte de la dernière entrée vers un système tiers comblera ce point.
+* L'adresse inscrite est celle du pair direct. Derrière un mandataire inverse, c'est l'adresse du mandataire.

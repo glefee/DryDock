@@ -1,0 +1,62 @@
+= Audit log
+
+The audit log answers one question: who did what, when, from where, and with what result.
+It is read in the _Activity_ section of the interface, reserved for operators and administrators.
+
+image::audit-log.png[The audit log and the result of its verification]
+
+== What is recorded
+
+[cols="2,4"]
+|===
+|Action |Recorded when
+
+|Sign-in
+|A person signs in, or their sign-in is refused or fails.
+
+|Sign-out
+|A person signs out.
+
+|Token created
+|An API token is created, or its creation is refused because it would exceed the role of its author.
+
+|Token revoked
+|An API token is revoked.
+
+|Access cut, account blocked or unblocked
+|An administrator cuts a person's access, blocks or unblocks them.
+
+|Inventory
+|An SSH key, a group or a machine is created, changed, deleted or archived; a machine is probed; a host key is trusted.
+
+|Access denied
+|An operation is refused to someone authenticated: insufficient role, token where a session is required, request coming from another site.
+
+|Log verification
+|An administrator verifies the integrity of the log.
+|===
+
+Each entry gives the actor, the subject, the result and the address the request came from.
+No secret is ever recorded: a token appears by its identifier, not by its value.
+
+== Why it can be trusted
+
+Append-only::
+The database itself refuses any change, deletion or truncation of the log.
+
+Hash chain::
+Each entry contains the digest of the previous one.
+Changing or removing an entry, even by getting around the protection of the database, breaks every digest that follows.
+
+Inseparable from the action::
+An action and its log entry are recorded together.
+If the entry cannot be written, the action does not happen.
+
+Verification::
+An administrator can recompute the whole chain, from the interface or with `drydock audit verify`.
+The verification names the first entry that no longer links up.
+
+== Limits
+
+* The chain detects tampering; it does not prevent it for someone in control of the database, and does not detect the removal of the last entries. Regularly exporting the digest of the last entry to a third-party system will close this gap.
+* The recorded address is that of the direct peer. Behind a reverse proxy, it is the address of the proxy.

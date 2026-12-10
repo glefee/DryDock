@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Benchmark xmlns="http://checklists.nist.gov/xccdf/1.2" id="xccdf_org.example_benchmark_TEST" resolved="1">
+  <title>Test hardening guide</title>
+  <Rule selected="false" id="xccdf_org.example_rule_sshd_no_root" severity="high"><title>Disable SSH root login</title></Rule>
+  <TestResult id="xccdf_org.open-scap_testresult_xccdf_org.example_profile_high" start-time="2026-11-27T10:00:00+01:00" end-time="2026-11-27T10:01:30+01:00" version="1.2.3">
+    <benchmark href="/tmp/ds.xml" id="xccdf_org.example_benchmark_TEST"/>
+    <title>OSCAP Scan Result</title>
+    <profile idref="xccdf_org.example_profile_high"/>
+    <target>srv-01</target>
+    <target-facts><fact name="urn:xccdf:fact:asset:identifier:fqdn" type="string">srv-01</fact></target-facts>
+    <rule-result idref="xccdf_org.example_rule_sshd_no_root" role="full" time="2026-11-27T10:00:10+01:00" severity="high" weight="1.000000">
+      <result>fail</result>
+      <check system="http://oval.mitre.org/XMLSchema/oval-definitions-5"><check-content-ref name="oval:test:def:1" href="#oval0"/></check>
+    </rule-result>
+    <rule-result idref="xccdf_org.example_rule_password_minlen" role="full" severity="medium" weight="1.000000">
+      <result>pass</result>
+    </rule-result>
+    <rule-result idref="xccdf_org.example_rule_aide_installed" role="full" severity="medium" weight="1.000000">
+      <result>notapplicable</result>
+    </rule-result>
+    <rule-result idref="xccdf_org.example_rule_banner" role="full" severity="low" weight="1.000000">
+      <result>notselected</result>
+    </rule-result>
+    <score system="urn:xccdf:scoring:default" maximum="100.000000">50.000000</score>
+  </TestResult>
+</Benchmark>

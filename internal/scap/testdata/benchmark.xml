@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ds:data-stream-collection xmlns:ds="http://scap.nist.gov/schema/scap/source/1.2" xmlns:html="http://www.w3.org/1999/xhtml" xmlns:xccdf-1.2="http://checklists.nist.gov/xccdf/1.2" id="scap_org.example_collection">
+  <ds:component id="scap_org.example_comp_xccdf" timestamp="2026-01-01T00:00:00">
+    <xccdf-1.2:Benchmark id="xccdf_org.example_benchmark_TEST" resolved="true" xml:lang="en-US">
+      <xccdf-1.2:status date="2026-01-01">draft</xccdf-1.2:status>
+      <xccdf-1.2:title>Test hardening guide</xccdf-1.2:title>
+      <xccdf-1.2:description>A small guide for <html:code>tests</html:code>.</xccdf-1.2:description>
+      <xccdf-1.2:version update="https://example.org">1.2.3</xccdf-1.2:version>
+      <xccdf-1.2:Profile id="xccdf_org.example_profile_minimal">
+        <xccdf-1.2:title override="true">Minimal level</xccdf-1.2:title>
+        <xccdf-1.2:description override="true">First line
+wrapped.
+
+Second paragraph.</xccdf-1.2:description>
+        <xccdf-1.2:select idref="xccdf_org.example_rule_sshd_no_root" selected="true"/>
+        <xccdf-1.2:select idref="xccdf_org.example_rule_password_minlen" selected="true"/>
+        <xccdf-1.2:select idref="xccdf_org.example_group_services" selected="true"/>
+      </xccdf-1.2:Profile>
+      <xccdf-1.2:Profile id="xccdf_org.example_profile_high">
+        <xccdf-1.2:title>High level</xccdf-1.2:title>
+        <xccdf-1.2:description>Everything.</xccdf-1.2:description>
+        <xccdf-1.2:select idref="xccdf_org.example_rule_sshd_no_root" selected="true"/>
+        <xccdf-1.2:select idref="xccdf_org.example_rule_password_minlen" selected="true"/>
+        <xccdf-1.2:select idref="xccdf_org.example_rule_aide_installed" selected="true"/>
+        <xccdf-1.2:select idref="xccdf_org.example_rule_banner" selected="false"/>
+        <xccdf-1.2:refine-value idref="xccdf_org.example_value_minlen" selector="strong"/>
+      </xccdf-1.2:Profile>
+      <xccdf-1.2:Value id="xccdf_org.example_value_minlen" type="number">
+        <xccdf-1.2:title>Minimum length</xccdf-1.2:title>
+        <xccdf-1.2:value>12</xccdf-1.2:value>
+        <xccdf-1.2:value selector="strong">15</xccdf-1.2:value>
+      </xccdf-1.2:Value>
+      <xccdf-1.2:Group id="xccdf_org.example_group_services">
+        <xccdf-1.2:title>Services</xccdf-1.2:title>
+        <xccdf-1.2:description>Group description, not a rule.</xccdf-1.2:description>
+        <xccdf-1.2:Group id="xccdf_org.example_group_ssh">
+          <xccdf-1.2:title>SSH</xccdf-1.2:title>
+          <xccdf-1.2:Rule selected="false" id="xccdf_org.example_rule_sshd_no_root" severity="high">
+            <xccdf-1.2:title>Disable SSH root login</xccdf-1.2:title>
+            <xccdf-1.2:description>Set <html:code>PermitRootLogin no</html:code> in<html:br/><html:pre>/etc/ssh/sshd_config</html:pre></xccdf-1.2:description>
+            <xccdf-1.2:rationale>Root must not log in &amp; be anonymous.</xccdf-1.2:rationale>
+            <xccdf-1.2:fix system="urn:xccdf:fix:script:sh" id="sshd_no_root">sed -i 's/^PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config</xccdf-1.2:fix>
+            <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible" id="sshd_no_root">- name: Disable root login
+  lineinfile: {path: /etc/ssh/sshd_config, line: PermitRootLogin no}</xccdf-1.2:fix>
+            <xccdf-1.2:check system="http://oval.mitre.org/XMLSchema/oval-definitions-5">
+              <xccdf-1.2:check-content-ref href="oval.xml" name="oval:test:def:1"/>
+            </xccdf-1.2:check>
+          </xccdf-1.2:Rule>
+        </xccdf-1.2:Group>
+        <xccdf-1.2:Rule selected="false" id="xccdf_org.example_rule_aide_installed" severity="medium">
+          <xccdf-1.2:title>Install AIDE</xccdf-1.2:title>
+          <xccdf-1.2:description>The aide package must be installed.</xccdf-1.2:description>
+          <xccdf-1.2:rationale>Detects changes.</xccdf-1.2:rationale>
+        </xccdf-1.2:Rule>
+      </xccdf-1.2:Group>
+      <xccdf-1.2:Rule selected="false" id="xccdf_org.example_rule_password_minlen" severity="medium">
+        <xccdf-1.2:title>Set the minimum password length</xccdf-1.2:title>
+        <xccdf-1.2:description>At least <xccdf-1.2:sub idref="xccdf_org.example_value_minlen"/> characters.</xccdf-1.2:description>
+        <xccdf-1.2:rationale>Short passwords are guessed.</xccdf-1.2:rationale>
+        <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">echo minlen</xccdf-1.2:fix>
+        <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: XCCDF Value minlen # promote to variable
+  set_fact:
+    minlen: !!str <xccdf-1.2:sub idref="xccdf_org.example_value_minlen" use="legacy"/>
+  tags:
+    - always
+
+- name: Set the minimum length
+  lineinfile:
+    path: /etc/security/pwquality.conf
+    line: minlen = {{ minlen }}</xccdf-1.2:fix>
+      </xccdf-1.2:Rule>
+      <xccdf-1.2:Rule selected="true" id="xccdf_org.example_rule_banner" severity="bogus">
+        <xccdf-1.2:title>Show a login banner</xccdf-1.2:title>
+        <xccdf-1.2:description>Banner.</xccdf-1.2:description>
+      </xccdf-1.2:Rule>
+    </xccdf-1.2:Benchmark>
+  </ds:component>
+</ds:data-stream-collection>

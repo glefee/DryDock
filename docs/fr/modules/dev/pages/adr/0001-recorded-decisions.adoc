@@ -1,0 +1,20 @@
+= ADR 1 — Les décisions d'architecture sont tracées
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+Drydock est un outil de sécurité : ses choix de conception doivent pouvoir être justifiés devant un auditeur ou un nouveau contributeur, longtemps après avoir été faits.
+
+== Décision
+
+Tout choix structurant est consigné dans une fiche de décision, dans la documentation du dépôt.
+Est structurant un choix coûteux à défaire : langage, stockage, protocole, dépendance majeure, règle de sécurité.
+
+== Conséquences
+
+* Le « pourquoi » reste disponible à côté du code, versionné avec lui.
+* Une décision ne se change pas en silence : il faut écrire la fiche qui la remplace.
+* Chaque décision coûte une page à écrire.

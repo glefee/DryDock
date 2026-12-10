@@ -1,0 +1,8 @@
+= Ligne de commande
+
+Le binaire `drydock` est à la fois le serveur et son client en ligne de commande.
+Le texte ci-dessous est celui qu'affiche `drydock help` ; il est repris du binaire à chaque construction.
+
+include::partial$cli-usage.adoc[]
+
+NOTE: La ligne de commande est en anglais.

@@ -1,0 +1,12 @@
+{
+  "name": "drydock-docs",
+  "description": "Toolchain for the Drydock documentation site.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "@antora/cli": "3.2.3",
+    "@antora/site-generator": "3.2.3",
+    "asciidoctor-kroki": "0.18.2",
+    "js-yaml": "5.4.3"
+  }
+}

@@ -1,0 +1,36 @@
+= ADR 16 — Vulnerabilities: distribution advisories, compared as the package manager does
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-30
+
+== Context
+
+Matching a package with a CVE by its name and upstream version, as a search in the NVD database does, raises false alarms on every distribution that backports its fixes, that is all those Drydock targets.
+
+== Decision
+
+Source::
+* Vulnerabilities come from the *advisories of the distributions*, read in OSV format: each advisory gives, per distribution release, the affected package and the first version fixed *by the distribution*.
+* EPSS and the CISA KEV catalogue are used to rank, not to detect.
+* Only the advisories of the distribution releases present in the fleet are kept.
+
+Matching::
+* The installed version is compared with the fixed version using the algorithm of the package manager: `rpm`, `dpkg` or `apk`. These three comparisons are written in Go and checked against 1,800 pairs ordered by the real tools, frozen in the repository.
+* The name matched is the one the advisory uses: the binary package for the RHEL family, the source package for Debian and Alpine.
+* For the kernel of an `rpm` machine, the version compared is the one that runs.
+* Findings are computed again at each software collection and each reading of the feeds; they are never edited by hand.
+
+Ranking::
+* Observed exploitation (KEV), then probability of exploitation (EPSS), then severity (CVSS 3, computed from the vector of the advisory).
+
+Risk acceptance::
+* Same rules as waivers: justification, expiry one year away at most, approval by an administrator other than the author.
+
+== Consequences
+
+* A backported fix is not reported by mistake.
+* The server opens outbound connections to three public sources. The configuration turns them off or points them to a mirror.
+* Rocky Linux and AlmaLinux only publish an advisory with the fix: a flaw that is known and not fixed by the distribution does not show. Filling this gap would take the data of Red Hat (CSAF/VEX), which is heavier.
+* RHEL, Ubuntu and SUSE remain to be added: each has its own naming of releases.
+* Software installed outside the package manager is not covered.

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drydock — srv-web-prod-07</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+  <header class="titleblock" id="titleblock"></header>
+
+  <main class="sheet">
+    <div class="machine-head">
+      <div>
+        <div class="crumbs" id="crumbs"></div>
+        <h1 class="machine-name">srv-web-prod-07</h1>
+        <div class="machine-facts" id="facts"></div>
+      </div>
+      <div class="machine-side">
+        <span id="survey"></span>
+        <button class="action" type="button" data-i18n="head.rescan"></button>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="keys" id="keys"></div>
+
+    <div class="split sheet-split">
+      <section class="zone" aria-labelledby="rules-title">
+        <div class="zone-head">
+          <span class="zone-ref">D1</span>
+          <h2 class="zone-title" id="rules-title" data-i18n="rules.title"></h2>
+          <p class="zone-sub" data-i18n="rules.sub"></p>
+        </div>
+        <div class="seg filters" role="group" id="filters"></div>
+        <div class="table-wrap"><table class="rules" id="rules"></table></div>
+        <p class="list-note" id="rules-note"></p>
+      </section>
+
+      <section class="zone detail" aria-live="polite" id="detail"></section>
+    </div>
+
+    <footer class="sheet-foot mono">
+      <span data-i18n="foot.mock"></span>
+      <span data-i18n="foot.data"></span>
+      <span>DRYDOCK / MACHINE / REV 0.1</span>
+    </footer>
+  </main>
+
+  <script src="shell.js"></script>
+  <script src="machine.js"></script>
+</body>
+</html>

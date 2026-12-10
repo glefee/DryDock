@@ -1,0 +1,75 @@
+= Know which software runs, and where
+
+Drydock collects on each machine the installed packages, the services, the containers and their images.
+It derives the _software stacks_ from them: a web server, a database, a container engine.
+
+== What the machine needs
+
+The _Audit_ sudo profile is enough: see xref:security/sudo.adoc[].
+The collection changes nothing.
+
+== Collect the software of a machine
+
+On the page of a machine, in the _Software_ zone, click _Collect now_ (operator role).
+Drydock also collects by itself, once a day, the machines whose host key is verified.
+
+image::software.png[The Software zone of a machine: recognised stacks, containers, package count]
+
+[cols="1,3"]
+|===
+|Item |What Drydock shows
+
+|Software stacks
+|The software recognised, its version, and whether it is running. About thirty stacks are recognised: nginx, Apache, PostgreSQL, MariaDB, Redis, FreeIPA, Docker, Podman, Kubernetes, among others.
+
+|Containers
+|The Podman and Docker containers of `root`, stopped or not, with their image, and the rootless Podman containers of every account that has an open session. The _Account_ column says whose they are.
+
+|Images
+|The images present and, for those of root's Podman built on Debian, Ubuntu or Alpine, the list of the packages they hold.
+
+|Packages
+|`rpm` or `deb` packages, with their full version and their source package. _Show the packages_ opens the list, which can be filtered.
+|===
+
+A collection replaces the previous one: Drydock keeps the current state, not the history.
+If a collection fails, what was known is kept and the failure is shown.
+
+== Search the whole fleet
+
+_Inventory_, then _Software_: type part of the name.
+
+image::software-search.png[Searching a piece of software across the fleet]
+
+The search covers the stacks, packages, containers, images and the packages inside images, on every machine that is not archived.
+It answers "where does nginx run, and which version".
+The address of the page holds the search: it can be shared.
+
+Through the API: `GET /api/v1/software?q=nginx`.
+
+== Export an SBOM
+
+_Download the SBOM_ produces a https://cyclonedx.org[CycloneDX] 1.5 document in JSON.
+It lists the distribution, each package with its `purl` identifier, and the container images present on the machine.
+
+Through the API: `GET /api/v1/machines/\{id}/sbom`.
+
+Each image whose content was read also has its SBOM, through the _SBOM_ link of its line: it lists the packages found in the image.
+
+== How the content of an image is read
+
+The audit script mounts the image read-only, reads its package database (`/var/lib/dpkg/status` or `/lib/apk/db/installed`), then unmounts it.
+Nothing the image holds is executed.
+
+An image is untrusted content.
+The script only reads a file that really lies inside the image: a link planted in an image cannot make it read a file of the machine.
+
+== Limits
+
+* Rootless containers of an account without an open session are not seen. Neither are those of rootless Docker.
+* The content of images is only read for root's Podman, and for images built on Debian, Ubuntu or Alpine. Images built on the RHEL family are not: reading their `rpm` database would make `root` process a binary file that comes from the image.
+* Software copied into an image outside its package manager (binary, `pip`, `npm`) is not seen.
+* 50 images at most are read per machine.
+* Software installed outside the package manager (archive, `pip`, `npm`) is not seen.
+* The version of a stack is that of its package. Two versions installed side by side: only one is shown.
+* What the machine answers is untrusted data: Drydock bounds and cleans every field, but a compromised machine can lie about what it carries.

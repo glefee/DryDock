@@ -1,0 +1,49 @@
+= ADR 12 — Authentification déléguée, sessions côté serveur, rôles par groupes
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+Drydock déclenche des actions privilégiées sur un parc entier.
+Il ne doit ni gérer de mots de passe, ni confier de jeton au navigateur, ni laisser un droit s'accorder par défaut.
+
+== Décision
+
+Identité::
+* Drydock ne stocke aucun mot de passe : la connexion est déléguée à un fournisseur OpenID Connect, par le flux à code d'autorisation avec PKCE.
+* Le flux est mené par le serveur. Le navigateur ne reçoit qu'un cookie de session opaque, `HttpOnly`, `Secure`, `SameSite=Strict`, au nom préfixé par `__Host-`.
+* La base ne conserve que l'empreinte des secrets de session et des jetons d'API.
+* Une session expire après 30 minutes d'inactivité, et dans tous les cas 12 heures après la connexion.
+
+Rôles::
+* Trois rôles ordonnés : lecture, opérateur, administrateur. Chacun inclut les droits du précédent.
+* Le rôle vient des groupes annoncés par le fournisseur d'identité, selon une correspondance fixée à la configuration. Il est recalculé à chaque connexion.
+* Un utilisateur qui n'appartient à aucun groupe déclaré est refusé.
+
+Autorisation::
+* La règle d'accès de chaque opération est écrite dans la spécification OpenAPI ; la table appliquée par le serveur en est générée.
+* Une opération sans règle est refusée, y compris à un administrateur.
+* Une requête qui modifie un état et s'appuie sur la session doit venir des pages de Drydock : l'en-tête `Sec-Fetch-Site`, ou à défaut `Origin`, est vérifié.
+
+Jetons d'API::
+* Ils servent à la ligne de commande et à l'automatisation.
+* Un jeton ne peut pas avoir un rôle supérieur à celui de son créateur, expire toujours (un an au plus) et ne peut être créé que depuis une session de navigateur.
+* Son secret n'est affiché qu'une fois.
+
+Transport::
+* Drydock exige HTTPS. HTTP n'est accepté que sur la boucle locale, pour le développement ; le serveur refuse de démarrer autrement.
+
+Journal d'audit::
+* Connexions, refus, créations et révocations de jetons y sont inscrits.
+* Chaque entrée porte l'empreinte de la précédente. Des déclencheurs de la base refusent toute modification, et une vérification recalcule la chaîne.
+
+== Conséquences
+
+* Un vol de la base ne donne ni mot de passe, ni session, ni jeton utilisable.
+* Une faille d'injection dans l'interface ne peut pas lire la session.
+* Retirer quelqu'un d'un groupe lui retire ses droits à sa prochaine connexion, au plus tard 12 heures après. Pour agir tout de suite, un administrateur coupe ses sessions et ses jetons, et peut bloquer sa reconnexion.
+* Drydock dépend de la disponibilité du fournisseur d'identité pour toute nouvelle connexion.
+* Deux bibliothèques s'ajoutent, `go-oidc` et `oauth2`, pour ne pas réécrire la vérification des jetons d'identité.
+* Une action et son entrée au journal d'audit sont validées dans la même transaction : l'une n'existe pas sans l'autre. Si le journal ne peut pas être écrit, l'action échoue.

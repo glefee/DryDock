@@ -1,0 +1,119 @@
+/*
+ * Drydock design tokens.
+ *
+ * Single source for colour, type and spacing. The web UI and the Antora
+ * documentation theme are both meant to consume this file.
+ */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo-latin-wdth-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces: drafting paper by day. */
+  --paper: #f7f6f2;
+  --paper-raised: #fdfcfa;
+  --paper-sunk: #eeede7;
+
+  /* Ink. */
+  --ink: #14202b;
+  --ink-2: #55616c;
+  --ink-3: #8a939b;
+  --rule: #d8d6ce;
+  --rule-strong: #14202b;
+
+  /* Data: one series hue and its lighter track. */
+  --series: #1f5fae;
+  --series-track: #c9d9ec;
+  --series-wash: rgba(31, 95, 174, 0.1);
+
+  /* Status: reserved for state and severity, always with an icon and a label. */
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --delta-good: #006c10;
+  --delta-bad: #b3261e;
+
+  --focus: #1f5fae;
+
+  /* Type. */
+  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+
+  /* Spacing scale, in px. Density multiplies it. */
+  --density: 1;
+  --s1: calc(4px * var(--density));
+  --s2: calc(8px * var(--density));
+  --s3: calc(12px * var(--density));
+  --s4: calc(16px * var(--density));
+  --s5: calc(24px * var(--density));
+  --s6: calc(32px * var(--density));
+  --s7: calc(48px * var(--density));
+}
+
+:root[data-density="compact"] {
+  --density: 0.72;
+}
+
+/* Night dock: a selected dark palette, not an inversion of the light one. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #0d1318;
+  --paper-raised: #121a21;
+  --paper-sunk: #090e12;
+
+  --ink: #e8ecee;
+  --ink-2: #9aa6b0;
+  --ink-3: #66727c;
+  --rule: #23303a;
+  --rule-strong: #e8ecee;
+
+  --series: #4d9bea;
+  --series-track: #1c3550;
+  --series-wash: rgba(77, 155, 234, 0.12);
+
+  --delta-good: #53c556;
+  --delta-bad: #ff8a80;
+
+  --focus: #7db8f5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --paper: #0d1318;
+    --paper-raised: #121a21;
+    --paper-sunk: #090e12;
+
+    --ink: #e8ecee;
+    --ink-2: #9aa6b0;
+    --ink-3: #66727c;
+    --rule: #23303a;
+    --rule-strong: #e8ecee;
+
+    --series: #4d9bea;
+    --series-track: #1c3550;
+    --series-wash: rgba(77, 155, 234, 0.12);
+
+    --delta-good: #53c556;
+    --delta-bad: #ff8a80;
+
+    --focus: #7db8f5;
+  }
+}

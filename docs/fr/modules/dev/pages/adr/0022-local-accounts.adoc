@@ -1,0 +1,39 @@
+= ADR 22 — Comptes internes : second facteur obligatoire, changements à quatre yeux
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-12-10
+
+== Contexte
+
+Drydock déléguait toute connexion à un fournisseur OpenID Connect.
+Une petite structure n'en a pas toujours ; il lui faut pouvoir se connecter sans annuaire.
+Un logiciel de sécurité qui garde des mots de passe devient lui-même une cible : la conception doit tenir face au vol de la base, à la force brute et au rejeu.
+Changer l'authentification peut enfermer tout le monde dehors, ou ouvrir une porte dérobée si un seul compte d'administrateur est compromis.
+
+== Décision
+
+* OpenID Connect devient facultatif et reste défini par l'environnement ; l'interface ne le modifie pas.
+* Les comptes internes sont des utilisateurs d'émetteur `drydock:local`. Leur rôle est fixé dans Drydock.
+* Mot de passe de 14 à 128 caractères, sans règle de composition, vérifié contre une liste embarquée de mots de passe compromis, l'identifiant et le nom. Haché avec Argon2id (64 Mio, 2 passes, 1 fil), quatre calculs au plus en parallèle. Un identifiant inconnu coûte le même calcul.
+* Second facteur TOTP (RFC 6238) obligatoire. Le secret est chiffré comme les clés SSH et compris dans `drydock rekey`. Le pas du dernier code accepté est gardé : un code ne sert qu'une fois.
+* Connexion en deux temps : le mot de passe ouvre un défi de 5 minutes, porté par un cookie `SameSite=Strict`. Le code ferme le défi et ouvre la session. Toutes les erreurs de la première étape sont identiques.
+* Blocage par compte après 5 échecs, 15 minutes puis doublement jusqu'à 24 heures. Limite de 20 tentatives par minute et par adresse.
+* Aucun mot de passe n'est choisi ni envoyé par Drydock. Un lien à usage unique de 24 heures, dont seule l'empreinte est stockée, sert à l'inscription comme à la réinitialisation. Le secret voyage dans le fragment de l'adresse, jamais envoyé au serveur dans une requête GET ni gardé dans l'historique.
+* Chaque changement de l'authentification passe par la table `auth_changes`. Avec deux administrateurs actifs ou plus, il attend l'approbation d'un autre que son auteur, dans les 24 heures. Un administrateur seul l'applique directement. Dans les deux cas, une authentification de moins de 15 minutes est exigée.
+* Un changement est d'abord essayé dans un point de sauvegarde de la transaction. Il est refusé s'il ne laisserait aucun administrateur actif.
+* `drydock auth recover`, sur le serveur, rétablit un administrateur local et affiche un lien : l'accès à la base vaut déjà tous les droits.
+
+== Options écartées
+
+* Réinitialisation par courriel : la boîte aux lettres deviendrait le maillon faible.
+* Règles de composition et expiration périodique des mots de passe : déconseillées par le NIST SP 800-63B.
+* Consultation en ligne de Have I Been Pwned : Drydock ne doit pas dépendre d'un service extérieur pour se connecter.
+* Second facteur facultatif : un mot de passe seul ne suffit pas pour un outil qui modifie des serveurs.
+* Approbation toujours exigée : une instance à un seul administrateur ne pourrait plus rien changer.
+
+== Conséquences
+
+* La table `users` porte désormais des secrets. Elle est protégée comme le reste de la base, et le secret TOTP est chiffré.
+* `last_role` permet de compter les administrateurs du fournisseur d'identité. Un administrateur qui ne s'est jamais connecté ne compte pas.
+* Les clés de sécurité (WebAuthn) et l'annuaire LDAP viendront ensuite, sur le même circuit de changements.

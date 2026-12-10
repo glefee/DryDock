@@ -1,0 +1,64 @@
+= Read the dashboard and build your own
+
+The _Dashboard_ is the first tab of Drydock.
+It brings cards together on one screen: indicators, lines, bars, donuts, tables and heatmaps.
+Two dashboards come with Drydock; anyone can build others, for themselves or for everyone.
+
+== The default dashboards
+
+_Executive view_:: for IT and security leadership. One sentence sums up the compliance score, the target, the trend and the exploited flaws. Then come compliance, exploited CVEs, time to fix, overdue serious CVEs, unsupported systems, evaluation coverage, then the compliance and CVE trends, the most exposed machines, compliance by group, ends of support and priority CVEs.
+
+image::dashboard-direction.png[The executive view: verdict, indicators, trends, CVEs by machine and by severity, ends of support, priority CVEs]
+
+_Operations view_:: for operations teams: failing machines, reboots needed, stale evaluations, operations per day, most vulnerable packages, fixes to apply, CVEs by group and severity, machines to troubleshoot.
+
+image::dashboard-technical.png[The operations view: operations indicators, operations per day, vulnerable packages, systems, evaluation freshness]
+
+Default dashboards cannot be changed: _Duplicate_ makes a copy you can change.
+
+== Scope and period
+
+The banner picks the dashboard, the scope (the whole fleet or one group) and the period: 7, 30 or 90 days, or a year.
+The period sets the span of the trends and the point the indicators are compared with.
+The dashboard, scope and period are in the address of the page: a shared link shows the same view.
+
+Each card title has a tooltip that says what the card counts.
+Hover over a bar, a slice or a day to read its value; _Data_ shows the same values as a table.
+A machine or CVE name opens its page.
+
+== The verdict
+
+The compliance score is the mean of the latest OpenSCAP score of each evaluated machine in scope.
+The verdict compares it with the target, 90 % by default, which an administrator sets in _Settings_ → _Compliance target_, and with its value at the start of the period.
+When waivers are in force, it also gives the score without the rules they cover; the gap is the share of accepted risk.
+
+== Building a dashboard
+
+_New dashboard_ starts from an empty page; _Duplicate_ starts from the dashboard shown.
+In edit mode, each card has its tools: move earlier, move later, change width (2 to 12 of 12 columns), edit, remove.
+_Add a card_ opens the editor.
+
+image::dashboard-editor.png[The card editor: dataset, measure, groupings, filters, visual and preview]
+
+The editor has six steps, each with its tooltip:
+
+. _Dataset_: vulnerabilities, compliance, machines, exceptions, operations or software.
+. _Measure_: for instance the number of open CVEs, of affected machines, the highest EPSS or the median time to fix.
+. _Group by_, then optionally _Then by_: day, machine, group, severity, system, package, age… Without grouping, the card gives a single figure.
+. _Filters_: group, minimum severity, exploited flaw, fix available, age, status, support, expiry…
+. _Visual_: only the visuals that suit are offered; a line needs grouping by day, an indicator no grouping.
+. _Presentation_: title, description, number of rows, width and an optional target.
+
+The preview follows each choice.
+_Save the dashboard_ keeps the name, the description and the cards.
+
+== Sharing and rights
+
+A dashboard is private until _Share with every user_ is ticked.
+A shared dashboard shows in everyone's list, with the name of its author, read only; anyone can duplicate it.
+Only its author changes it; an administrator can also change or delete a shared dashboard, never a private one, which others cannot see.
+Every creation, change and deletion is written to the audit log.
+
+No free-form query is possible: each card picks from a catalogue of queries written and tested in Drydock, read only.
+See xref:dev:adr/0021-dashboards.adoc[ADR 21].
+The API is under `/api/v1/dashboards`, `/api/v1/dashboard-catalogue` and `/api/v1/dashboard-queries`.

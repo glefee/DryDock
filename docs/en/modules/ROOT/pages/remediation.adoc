@@ -1,0 +1,73 @@
+= OpenSCAP remediation
+
+NOTE: This page explains the principle. For the how-to, see xref:guides/evaluate.adoc[] and xref:guides/remediate.adoc[]. Still to deliver: the tailoring file.
+
+== Loading a baseline
+
+A baseline is an XML file in the SCAP format.
+Drydock accepts:
+
+* a _source datastream_ (for example `ssg-rl9-ds.xml`), which brings the rules, the checks and the fixes together in a single file;
+* a _tailoring_ file, optional, which enables, disables or sets parameters for the rules of a profile. Not supported yet.
+
+These files come from the distribution's `scap-security-guide` package, from the releases of the ComplianceAsCode project, or from content written in-house.
+
+On loading, Drydock:
+
+. checks the file: well-formed XML, no external entity, bounded size, readable XCCDF 1.2 benchmark. Conformance to the SCAP schemas is checked by OpenSCAP at evaluation time;
+. lists the profiles it contains, for example the four levels of ANSSI BP-028;
+. counts, for each profile, the rules that have an Ansible fix, a Bash fix, or none;
+. stores the file under a version identified by its digest.
+
+A loaded version is never modified.
+Loading a newer file creates a new version; each report keeps the reference of the version that produced it.
+
+== Displaying the remediation code
+
+For each rule in a report, Drydock displays the Ansible code that fixes it.
+
+This code comes from the SCAP content itself.
+The baselines of the ComplianceAsCode project (including ANSSI BP-028) embed, for each rule, one or more fixes in `<fix>` elements:
+
+[cols="2,1"]
+|===
+|`system` attribute |Language
+
+|`urn:xccdf:fix:script:ansible`
+|Ansible
+
+|`urn:xccdf:fix:script:sh`
+|Bash
+|===
+
+Drydock reads these elements from the SCAP content it holds, that is, the exact version used for the evaluation.
+It does not rely on a copy present on the machine.
+
+Special cases::
+* Some rules have no Ansible fix. Drydock then displays the Bash fix if there is one, and says so.
+* Some rules have no automatic fix at all. Drydock displays the description and the manual procedure.
+* Fixes contain variables (the minimum length of a password, for example). Drydock resolves them with the values of the profile and of the machine's waivers, to display the code as it would be applied.
+
+== When the baseline has no fix
+
+A file written in-house, or supplied by a vendor, may contain the checks only.
+Drydock then displays the gaps without being able to fix them.
+
+An administrator can attach a _local fix_ to a rule: an Ansible snippet written for the fleet.
+A local fix is reviewed by a second person before it can be used, versioned, and marked as such wherever it is displayed.
+
+== Applying a remediation
+
+The code displayed must be the code that is executed.
+
+Granularity::
+* One rule on one machine.
+* One rule on a group of machines.
+* All failing rules of a machine.
+
+Before execution::
+Drydock shows the code, the target machines and the waivers that apply.
+Remediation is only offered on machines that have the remediation sudo profile, see xref:security/sudo.adoc[].
+
+After execution::
+Drydock re-runs the evaluation of the rules concerned and records the result in the machine's history and in the audit log.

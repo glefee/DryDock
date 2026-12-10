@@ -1,0 +1,41 @@
+= ADR 14 — Évaluation OpenSCAP par file de tâches et script d'enrobage
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-28
+
+== Contexte
+
+Une évaluation dure de quelques secondes à plusieurs minutes, tourne en `root` sur la machine et renvoie plusieurs mégaoctets de XML.
+Elle ne peut ni tenir dans une requête HTTP, ni reposer sur ce que la machine prétend.
+
+== Décision
+
+Contenu::
+* Une baseline est un _source data stream_ SCAP chargé par un administrateur, conservé compressé en base et identifié par son empreinte SHA-256. Elle ne change plus.
+* Au chargement, Drydock lit le benchmark XCCDF 1.2 en flux, sans entité externe ni autre encodage qu'UTF-8, et borne chaque texte conservé. Il ne valide pas le fichier contre les schémas SCAP : OpenSCAP le fait à l'évaluation.
+* À chaque évaluation, Drydock envoie sa propre copie du contenu à la machine. Il ne se fie pas au paquet `scap-security-guide` qui s'y trouve.
+
+Exécution::
+* Une seule commande est exécutée : `sudo -n /usr/libexec/drydock/audit evaluate <profil>`. Le script d'enrobage, livré dans `deploy/machine/audit`, valide le profil, lit le contenu compressé sur son entrée standard, lance `oscap xccdf eval` et écrit les résultats compressés sur sa sortie.
+* L'identifiant du profil est le seul argument variable. Il est contrôlé au chargement de la baseline, avant l'envoi et par le script.
+* L'évaluation exige une clé d'hôte validée.
+
+File de tâches::
+* Les tâches sont des lignes PostgreSQL, prises par `FOR UPDATE SKIP LOCKED`. Pas de courtier de messages.
+* Quatre tâches au plus tournent à la fois ; une seule par machine attend ou tourne.
+* Au démarrage, les tâches restées « en cours » retournent dans la file, trois fois au plus.
+* Une annulation coupe la connexion SSH ; le résultat d'une tâche annulée est ignoré.
+
+Résultats::
+* La réponse d'une machine est une donnée non fiable : taille bornée avant et après décompression, résultats XCCDF lus en flux, issues limitées aux valeurs de la norme, profil comparé à celui demandé, règle en double refusée.
+* Un échec est rapporté par un code. Rien de ce que la machine écrit n'atteint le journal d'audit ni l'interface.
+* Drydock conserve l'issue de chaque règle et produit son propre affichage ; il ne reprend pas le rapport HTML d'OpenSCAP.
+
+== Conséquences
+
+* Le contenu complet transite à chaque évaluation : environ 2 Mo compressés pour le guide de Rocky Linux 9.
+* Charger une baseline revient à pouvoir exécuter des tests en `root` sur le parc : l'opération est réservée aux administrateurs et tracée avec l'empreinte du fichier.
+* Les fichiers d'ajustement ne sont pas encore pris en charge.
+* Sans dérogation, le score affiché est celui d'OpenSCAP. Avec une dérogation, Drydock recalcule le score XCCDF par défaut à partir des groupes et des poids de la baseline ; ce calcul redonne le score d'OpenSCAP sur le guide de Rocky Linux 9. Un autre modèle de score déclaré par une baseline n'est pas pris en charge.
+* Une seule instance de serveur traite la file. Plusieurs instances se partageraient les tâches sans conflit, mais une annulation n'atteindrait que l'instance qui exécute la tâche.

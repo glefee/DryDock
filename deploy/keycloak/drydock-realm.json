@@ -1,0 +1,110 @@
+{
+  "realm": "drydock",
+  "enabled": true,
+  "displayName": "Drydock (test)",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "bruteForceProtected": true,
+  "groups": [
+    { "name": "drydock-admins" },
+    { "name": "drydock-operators" },
+    { "name": "drydock-viewers" },
+    { "name": "accounting" }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "alice@drydock.test",
+      "firstName": "Alice",
+      "lastName": "Martin",
+      "groups": ["/drydock-admins"],
+      "credentials": [{ "type": "password", "value": "@TEST_PASSWORD@", "temporary": false }]
+    },
+    {
+      "username": "zoe",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "zoe@drydock.test",
+      "firstName": "Zoé",
+      "lastName": "Garnier",
+      "groups": ["/drydock-admins"],
+      "credentials": [{ "type": "password", "value": "@TEST_PASSWORD@", "temporary": false }]
+    },
+    {
+      "username": "oscar",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "oscar@drydock.test",
+      "firstName": "Oscar",
+      "lastName": "Petit",
+      "groups": ["/drydock-operators"],
+      "credentials": [{ "type": "password", "value": "@TEST_PASSWORD@", "temporary": false }]
+    },
+    {
+      "username": "victor",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "victor@drydock.test",
+      "firstName": "Victor",
+      "lastName": "Roux",
+      "groups": ["/drydock-viewers"],
+      "credentials": [{ "type": "password", "value": "@TEST_PASSWORD@", "temporary": false }]
+    },
+    {
+      "username": "paul",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "paul@drydock.test",
+      "firstName": "Paul",
+      "lastName": "Morel",
+      "groups": ["/drydock-operators", "/drydock-viewers"],
+      "credentials": [{ "type": "password", "value": "@TEST_PASSWORD@", "temporary": false }]
+    },
+    {
+      "username": "nora",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "nora@drydock.test",
+      "firstName": "Nora",
+      "lastName": "Blanc",
+      "groups": ["/accounting"],
+      "credentials": [{ "type": "password", "value": "@TEST_PASSWORD@", "temporary": false }]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "drydock",
+      "name": "Drydock",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "@CLIENT_SECRET@",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["@PUBLIC_URL@/auth/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

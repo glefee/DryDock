@@ -1,0 +1,70 @@
+= Régler la messagerie
+
+Drydock envoie par courriel les alertes et les avis de sécurité.
+Le serveur d'envoi se règle dans _Réglages_ → _Messagerie_, réservé aux administrateurs.
+Tout service qui accepte SMTP convient : serveur interne, Mailjet, Brevo, Amazon SES, Microsoft 365.
+
+image::mail.png[La page Messagerie : réglages, envoi de test réussi]
+
+== Régler le serveur
+
+. Choisissez un modèle pour remplir le serveur, le port et le chiffrement, ou saisissez-les.
+. Indiquez le compte, s'il en faut un. Chez Mailjet, l'identifiant est la clé d'API et le mot de passe la clé secrète.
+. Indiquez l'expéditeur, une adresse que le service autorise (domaine vérifié, SPF et DKIM), et l'adresse des avis de sécurité.
+. Envoyez un courriel de test. Le résultat montre chaque étape : serveur joint, chiffrement, compte, expéditeur, destinataire, remise. Une étape en échec donne la piste à suivre.
+. Enregistrez. Le bouton ne s'active qu'après un test réussi avec exactement ces réglages.
+
+Le chiffrement est obligatoire : STARTTLS, en général sur le port 587, ou TLS dès la connexion sur le port 465.
+Le certificat du serveur est toujours vérifié.
+S'il vient d'une autorité interne, collez son certificat PEM dans _Autorité de certification_ ; elle ne sert qu'à la messagerie.
+
+Le mot de passe est chiffré avec la clé maîtresse, comme les clés SSH, et compris dans `drydock rekey`.
+Il n'est jamais réaffiché : pour le changer, utilisez _Remplacer_. Sans nouveau mot de passe, le test et l'enregistrement gardent l'actuel.
+Il n'apparaît ni dans le journal d'audit ni dans les avis.
+
+== Qui décide d'un changement
+
+La messagerie porte les avis de sécurité : la détourner ferait taire l'alarme.
+Ses changements suivent donc les règles de l'authentification (voir xref:security/authentication.adoc[]) :
+
+* une authentification de moins de 15 minutes ;
+* avec deux administrateurs ou plus, l'approbation d'un autre que l'auteur, dans les 24 heures ;
+* un test réussi avec les mêmes réglages, par le même administrateur, dans les 30 minutes. Un test vaut pour un seul enregistrement.
+
+L'approbateur voit les réglages actuels et proposés, ligne à ligne. Le mot de passe y figure seulement comme _inchangé_ ou _remplacé_.
+
+image::mail-pending.png[Un changement de la messagerie en attente : réglages actuels et proposés]
+
+Les changements apparaissent aussi dans l'historique de _Réglages_ → _Authentification_, et chaque test est inscrit au journal d'audit.
+
+== Avis de sécurité
+
+L'adresse des avis de sécurité reçoit un courriel, en français et en anglais, à chaque changement de l'authentification ou de la messagerie : proposé, appliqué ou refusé.
+C'est ainsi qu'un changement fait par un administrateur seul, sans approbation possible, ne passe pas inaperçu.
+Quand l'adresse elle-même change, l'ancienne et la nouvelle sont prévenues.
+
+Choisissez une boîte lue par quelqu'un d'autre que les administrateurs de Drydock : l'équipe sécurité, par exemple.
+
+== Réglage par l'environnement
+
+Les variables d'environnement du serveur l'emportent sur la console.
+Quand `DRYDOCK_SMTP_URL` est définie, la page montre la configuration sans pouvoir la modifier.
+
+[cols="1,3"]
+|===
+|Variable |Rôle
+
+|`DRYDOCK_SMTP_URL`
+|`smtp://hôte:587` : le serveur doit accepter STARTTLS, sinon l'envoi est refusé. `smtps://hôte:465` : TLS dès la connexion. Le texte en clair n'est admis que vers la boucle locale.
+
+|`DRYDOCK_SMTP_FROM`
+|Adresse d'expédition, par exemple `drydock@exemple.fr`.
+
+|`DRYDOCK_SMTP_USERNAME`, `DRYDOCK_SMTP_PASSWORD`
+|Compte du serveur de courrier, s'il en demande un. Le mot de passe n'est jamais envoyé sans TLS.
+
+|`DRYDOCK_SMTP_NOTIFY`
+|Adresse des avis de sécurité.
+|===
+
+Retirer ces variables rend la main à la console au redémarrage.

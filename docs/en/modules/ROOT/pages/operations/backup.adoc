@@ -1,0 +1,59 @@
+= Back up and restore
+
+The whole state of Drydock is in its PostgreSQL database: machines, reports, audit log, encrypted secrets.
+The Drydock container writes nothing to disk.
+
+A complete backup is therefore:
+
+. a copy of the database;
+. the master key `DRYDOCK_SECRET_KEY` in force when the copy was made, kept *elsewhere* than the copy;
+. the `.env` file and the `compose.yaml`, without which nobody knows which version was running.
+
+Without the key, the database restores but the SSH keys, the source tokens and the webhook secrets are lost: they must be created again.
+
+== Back up
+
+[source,shell]
+----
+cd /opt/drydock
+install -d -m 0700 /var/backups/drydock
+docker compose --file compose.yaml exec -T db \
+  pg_dump --username drydock --dbname drydock --format custom \
+  > /var/backups/drydock/drydock-$(date +%Y%m%d-%H%M).dump
+----
+
+The copy is consistent without stopping Drydock.
+Schedule it every night, keep several generations and copy them off the host.
+The backup files hold the encrypted secrets, the addresses of the machines and the audit log: protect them like the database itself.
+
+== Restore
+
+. Stop Drydock, leaving the database running:
++
+[source,shell]
+----
+docker compose --file compose.yaml stop drydock
+----
+. Restore the copy:
++
+[source,shell]
+----
+docker compose --file compose.yaml exec -T db \
+  pg_restore --username drydock --dbname drydock --clean --if-exists --no-owner \
+  < /var/backups/drydock/drydock-20261208-0200.dump
+----
+. Check that `.env` holds the master key in force when the copy was made, and the same version of Drydock, or a newer one.
+. Start Drydock again, then verify the chain of the audit log:
++
+[source,shell]
+----
+docker compose --file compose.yaml start drydock
+drydock audit verify
+----
+
+A version of Drydock older than the one that wrote the database refuses to start on it, with a message that says so: restore with the same version or a newer one.
+
+== Test the backup
+
+A backup never restored is not a backup.
+Every quarter, restore the latest copy on a test instance, with its key, and check that a machine can be tested: it proves the SSH key decrypts.

@@ -1,0 +1,38 @@
+= ADR 13 — Clés SSH chiffrées, clé d'hôte validée explicitement
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+Les clés SSH que détient Drydock ouvrent le parc entier.
+Et une connexion SSH ne vaut que si l'on sait à qui l'on parle.
+
+== Décision
+
+Clés privées::
+* Drydock génère lui-même les paires Ed25519 ; l'import d'une clé existante reste possible.
+* Une clé privée est chiffrée avant d'atteindre la base, en AES-256-GCM, avec une clé maîtresse fournie par l'environnement (`DRYDOCK_SECRET_KEY`) et jamais stockée en base.
+* Chaque chiffré est lié à l'identifiant de sa clé : le copier sur une autre ligne le rend indéchiffrable.
+* Aucune opération de l'API ne renvoie une clé privée.
+
+Clé d'hôte::
+* Pas de confiance au premier contact : une machine inconnue est interrogée jusqu'à l'échange de clés, puis la connexion est coupée. Rien n'est envoyé ni lu tant qu'un opérateur n'a pas validé l'empreinte.
+* La validation porte sur l'empreinte que l'opérateur a lue ; si la machine en présente une autre entre-temps, rien n'est validé.
+* Une clé différente de la clé de confiance bloque la connexion. Le dernier état connu de la machine est conservé.
+* Drydock demande le type de la clé de confiance, pour qu'une machine à plusieurs clés d'hôte présente toujours celle qui a été vérifiée.
+
+Compte::
+* Le compte `root` est refusé à l'enregistrement.
+
+Commandes::
+* La sonde n'exécute que des commandes constantes. Ce que la machine renvoie est tronqué et débarrassé des caractères de contrôle.
+
+== Conséquences
+
+* Une copie de la base sans la clé maîtresse ne livre aucune clé SSH.
+* La perte de la clé maîtresse rend les clés SSH inutilisables : elle doit être sauvegardée à part de la base.
+* Changer de clé maîtresse demande de rechiffrer les clés ; l'outil pour le faire reste à écrire.
+* Chaque nouvelle machine demande un geste humain de vérification. C'est voulu.
+* Les machines joignables seulement par rebond passent par une machine de l'inventaire, voir xref:adr/0019-jump-hosts.adoc[].

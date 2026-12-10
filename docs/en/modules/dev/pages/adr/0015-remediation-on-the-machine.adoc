@@ -1,0 +1,45 @@
+= ADR 15 — Ansible runs on the machine, through a wrapper script
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-28
+Amends:: xref:adr/0010-remediation-engine.adoc[ADR 10], for the built-in engine
+
+== Context
+
+ADR 10 planned to install `ansible-core` next to Drydock and to run it against the machines.
+Two obstacles appeared during design.
+
+* Ansible gains privileges by starting, through sudo, a shell that runs Python. The remediation sudo profile only allows one script. The two only fit together by granting `sudo ALL` to the Drydock account.
+* A server-side Ansible adds Python, `ansible-core` and an OpenSSH client to the server, with a decrypted private key on disk and a second handling of host keys, next to Drydock's own.
+
+== Decision
+
+The built-in engine runs Ansible *on the remediated machine*.
+
+. Drydock assembles the playbook from the Ansible fixes of the baseline, variables resolved for the profile, and freezes it with its SHA-256 fingerprint.
+. It sends it, compressed, on the standard input of a single command: `sudo -n /usr/libexec/drydock/remediate check|apply <fingerprint>`.
+. The script, shipped in `deploy/machine/remediate`, checks the fingerprint, records the operation in the system log, then runs `ansible-playbook` over a local connection, with no inherited configuration or environment.
+. Drydock receives the output of Ansible, followed by a status line written by the script.
+
+Safeguards::
+* Preparing a playbook does not touch the machine. Simulating and applying require the operator role and the remediation sudo profile.
+* Applying also requires a session authenticated less than 15 minutes ago; an API token cannot apply. Re-authentication goes through OpenID Connect with `max_age=0`, and Drydock checks the `auth_time` signed by the provider.
+* The call presents the fingerprint of the playbook that was read: what runs is what was shown.
+* Optionally (`DRYDOCK_REMEDIATION_SECOND_PERSON=true`), the person who applies is not the one who prepared.
+* A prepared remediation is applied once, within 24 hours, and only from the latest report of the machine.
+* A rule covered by a waiver is left out of the playbook.
+* An application interrupted by a server restart is never replayed unattended.
+* An evaluation follows every application, successful or not.
+
+== Consequences
+
+* The Drydock server remains a Go binary, without Python or Ansible: nothing a machine returns is interpreted by an execution engine on the server.
+* `ansible-core` must be installed on every machine to remediate, with the collections the fixes use (`community.general`, `ansible.posix` for ComplianceAsCode). Drydock lists the collections a playbook names.
+* The remediation profile gives the Drydock account, and whoever holds its SSH key, the power to run code as `root` on the machine. This was already true in ADR 10; the wrapper does not change it, but it logs every playbook on the machine, independently of Drydock.
+* The Bash fix is shown for information and is never run.
+* The Semaphore engine of ADR 10 remains possible: it would consume the same frozen playbook.
+
+== Not done
+
+* Snapshot before the action on a hypervisor other than libvirt.

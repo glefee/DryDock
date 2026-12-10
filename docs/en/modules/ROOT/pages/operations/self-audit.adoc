@@ -1,0 +1,50 @@
+= Audit Drydock with Drydock
+
+Drydock watches the fleet; it must show itself what it requires from the others.
+This page says how to evaluate the machine that hosts it and check its image, and gives the result of the review of version 1.0.
+
+== Evaluate the host machine
+
+The machine that hosts Drydock is registered like any other machine:
+
+. Install the audit profile on the host, see xref:security/sudo.adoc[].
+. Register it in the inventory, approve its host key, assign it a profile, see xref:guides/register-machine.adoc[] and xref:guides/evaluate.adoc[].
+. Run the evaluation, then collect the software: the _Vulnerabilities_ page then shows the CVEs of the host and of the container images it carries, the _Lifecycle_ page their end of support.
+
+From the container, the host is reached at its network address, not at `localhost`.
+
+== Check the Drydock image
+
+The image holds only the Drydock binary and the certificate authorities: no shell, no package manager.
+Its vulnerabilities are therefore those of the Go code and its dependencies:
+
+[source,sh]
+----
+make image image-scan
+----
+
+`make image-scan` checks that the image runs as user 65532, then runs `trivy` on it; it fails on any high or critical vulnerability that has a fix.
+`make vuln` runs `govulncheck` on the code, in continuous integration.
+The CycloneDX SBOM published with each release lists the same components, see xref:operations/install.adoc[].
+
+== Result of the 1.0 review
+
+Test install: Rocky Linux 9.8 installed with the defaults, Drydock and PostgreSQL under Podman, nginx in front, the ANSSI BP-028 enhanced profile of the SCAP Security Guide.
+
+Drydock image::
+No known vulnerability (`trivy`, `govulncheck`). A high vulnerability of `go-jose`, which `govulncheck` did not report, was fixed during the review.
+
+Host::
+Score of 61%: 114 rules pass, 167 fail, on a system installed with the defaults and not hardened.
+The collection shows an actively exploited kernel CVE, fixed by a pending update, and a reboot required.
+These results concern the host, not Drydock: they are handled as on any machine of the fleet.
+
+Drydock defects found by the review::
+* The read-only container had no writable temporary directory: every vulnerability feed failed silently. Fixed; Drydock now refuses to start in that case.
+* The health check of the image ran a command that always failed. Fixed (`drydock health`).
+* Behind a reverse proxy, the audit log recorded the address of the proxy. Fixed (`DRYDOCK_TRUSTED_PROXIES`).
+
+Profile rules that touch the Drydock sudo rule::
+* `sudoers_explicit_command_args` failed: the audit script was allowed without an explicit list of arguments. Fixed: each command is now allowed with its arguments, see xref:security/sudo.adoc[].
+* `sudoers_no_root_target` fails by design: the scripts must run as `root`. The same page explains the gap.
+* `sudo_add_requiretty`, `sudo_add_use_pty` and `sudo_add_noexec` concern the global sudo settings, absent from a default install. The Drydock rules work when they are on: `make sudoers-test` checks it.

@@ -1,0 +1,41 @@
+= ADR 11 — Web interface: Vue 3, TypeScript, minimal attack surface
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+The interface of a security tool is a target: it displays data coming from machines that may be compromised, and it triggers privileged actions.
+Every dependency, every runtime service and every browser permission widens the attack surface.
+
+== Decision
+
+Foundation::
+* Vue 3 and TypeScript in strict mode, built with Vite.
+* A static application, compiled at build time and embedded in the Go binary.
+* No Node.js at runtime, no server-side rendering.
+
+Dependencies::
+* The bare minimum: the framework, its router, the ICU message library.
+* No component library and no charting library: components and charts are written for Drydock, in SVG.
+* Any new dependency must be justified; a structuring dependency goes through an architecture decision.
+* Exact versions, lock file, installation without install scripts, audit in continuous integration.
+
+Browser::
+* Strict content security policy: scripts and styles served by Drydock only, no inline script, no `eval`.
+* No external resource: fonts, icons and scripts are served by Drydock.
+* Rendering raw HTML (`v-html`) is forbidden by a lint rule.
+* Trusted Types enabled, to block any HTML injection that would slip through review.
+
+Session::
+* The OpenID Connect flow is carried out by the server. The browser never receives a token; it only holds a session cookie that is `HttpOnly`, `Secure`, `SameSite=Strict`.
+* Nothing sensitive in browser storage.
+* Every state-changing request carries protection against request forgery.
+
+== Consequences
+
+* A single process to expose and harden: the `drydock` binary.
+* A flaw in the JavaScript build chain does not run on the production server; it remains a build-time risk, handled by pinning and auditing.
+* Writing our own components and charts costs more initial work; it is also what gives the interface its identity, see xref:interface.adoc[].
+* Hostile data coming from a machine has to get past three barriers to run in the browser: Vue's default escaping, the ban on `v-html`, the content security policy.

@@ -1,0 +1,55 @@
+= Retrouver des machines par un scan réseau
+
+Le scan cherche les serveurs SSH d'une plage d'adresses et vous propose de les enregistrer.
+Il n'ajoute aucune machine de lui-même.
+Il demande le rôle administrateur.
+
+== 1. Lancer le scan
+
+Dans _Inventaire_ puis _Scan réseau_, saisissez un bloc CIDR, par exemple `192.168.10.0/24`, ou une seule adresse.
+Changez le port si vos serveurs SSH n'écoutent pas sur le port 22.
+
+Une plage contient 1024 adresses au plus, soit un `/22` en IPv4.
+Le scan dure quelques secondes ; un seul tourne à la fois.
+
+== 2. Lire le résultat
+
+image::scan.png[Le résultat d'un scan : un serveur SSH trouvé, à nommer avant de l'enregistrer]
+
+Chaque ligne est une adresse où un serveur SSH a répondu, avec la bannière qu'il annonce.
+Une machine déjà suivie par Drydock est marquée _Déjà enregistrée_ et ne peut pas être cochée.
+Drydock la reconnaît à son adresse, ou à son nom quand le DNS inverse le donne.
+
+== 3. Enregistrer les machines
+
+Cochez les machines à suivre et nommez-les ; le nom du DNS inverse est proposé quand il existe.
+Choisissez la clé SSH et le compte dédié, puis enregistrez.
+
+Une machine enregistrée ainsi est dans l'état d'une machine saisie à la main : sa clé d'hôte reste à valider au premier test de connexion.
+Voir xref:guides/register-machine.adoc[].
+
+== Ce que fait le scan, et ce qu'il ne fait pas
+
+* Il ouvre une connexion TCP sur le port choisi et lit la première ligne que le serveur envoie. Il n'envoie rien, ne s'authentifie pas et ne teste aucun autre port.
+* Il ne garde que les serveurs qui s'annoncent en SSH.
+* La bannière et le nom DNS viennent du réseau : Drydock les nettoie, et ignore un nom qui n'est pas un nom de machine valide.
+* Chaque scan est inscrit au journal d'audit avec sa plage, son port et son auteur, avant de démarrer.
+
+== Limiter les réseaux scannés
+
+Par défaut, Drydock n'accepte que les plages privées : `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` et `fc00::/7`.
+La variable `DRYDOCK_SCAN_NETWORKS` remplace cette liste par la vôtre, séparée par des virgules :
+
+[source,sh]
+----
+DRYDOCK_SCAN_NETWORKS=10.20.0.0/16,192.168.5.0/24
+----
+
+Une plage qui déborde de ces réseaux est refusée.
+Les adresses de lien local, dont `169.254.169.254`, et les adresses de multidiffusion sont toujours refusées.
+
+[TIP]
+====
+Restreignez cette liste aux réseaux de vos serveurs.
+Depuis son emplacement, Drydock voit souvent plus de réseaux que ses administrateurs.
+====

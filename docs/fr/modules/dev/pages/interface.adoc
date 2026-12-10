@@ -1,0 +1,92 @@
+= Principes de l'interface
+
+NOTE: Cette page fixe l'intention. La direction visuelle sera arrêtée sur maquettes au cadrage de l'itération 0 du xref:plan.adoc[plan].
+
+L'interface de Drydock doit être reconnaissable au premier coup d'œil et ne ressembler à aucun tableau de bord générique.
+Elle sert deux publics, sans compromis pour l'un ni pour l'autre.
+
+== Deux publics, deux lectures
+
+DSI::
+Veut savoir en dix secondes si le parc va mieux ou moins bien, où est le risque, et quoi décider.
+Lit des tendances, des écarts à l'objectif, des échéances.
+Doit pouvoir projeter l'écran en comité et exporter ce qu'il voit.
+
+Équipe technique::
+Veut aller d'une alerte à la machine, à la règle, au correctif, sans quitter le clavier.
+Lit des tableaux denses, des diffs, du code.
+Juge l'outil à sa vitesse et à sa précision.
+
+== Principes
+
+Une identité propre::
+Typographie, palette, grille et iconographie sont dessinées pour Drydock.
+Aucun gabarit de bibliothèque de composants laissé à ses valeurs par défaut.
+
+La couleur porte un sens::
+Elle est réservée à l'état et à la sévérité.
+Aucune information ne repose sur la couleur seule.
+
+La donnée d'abord::
+Chaque zone porte un titre nominal et sobre ; survoler le titre, ou y placer le focus, affiche une infobulle qui présente ce que la zone montre.
+Une colonne dont le sens n'est pas évident porte aussi une infobulle.
+Pas de jauge décorative ni de chiffre sans point de comparaison : une valeur s'affiche avec sa tendance, son objectif ou son échéance.
+
+Du tableau de bord à la preuve en trois clics::
+Tout chiffre agrégé est cliquable jusqu'aux machines, aux règles et aux CVE qui le composent.
+
+Le clavier est un citoyen de première classe::
+Palette de commandes, raccourcis, navigation complète sans souris.
+
+La densité se choisit::
+Vue aérée pour la lecture et la projection, vue compacte pour l'exploitation.
+
+Rien ne bouge sans raison::
+Les animations expliquent un changement d'état ; elles ne décorent pas.
+
+Clair et sombre::
+Les deux thèmes sont conçus, pas dérivés l'un de l'autre.
+
+Multilingue et multirégion::
+Français et anglais dès le premier écran, formats de date et de nombre selon la région de l'utilisateur.
+Un écran se conçoit avec le texte le plus long des deux langues.
+Voir xref:adr/0008-internationalization.adoc[].
+
+Accessible::
+Conformité WCAG 2.2 niveau AA, vérifiée dans les tests Playwright.
+
+La documentation fait partie de l'interface::
+Elle est servie par Drydock, avec la même identité visuelle, et chaque écran renvoie vers la page qui le concerne.
+Voir xref:adr/0007-documentation-in-the-ui.adoc[].
+
+Rapide::
+Un écran s'affiche en moins d'une seconde sur un parc de plusieurs milliers de machines.
+
+== Tableaux de bord prévus
+
+[cols="1,3"]
+|===
+|Vue |Question à laquelle elle répond
+
+|Tableau de bord
+|Sommes-nous plus conformes et moins exposés qu'il y a un mois ?
+
+|Urgences
+|Que faut-il traiter aujourd'hui, et sur quelles machines ?
+
+|Conformité
+|Où en est chaque groupe par rapport à sa baseline, et qu'est-ce qui a régressé ?
+
+|Vulnérabilités
+|Quelles CVE sont réellement exploitables chez nous ?
+
+|Cycle de vie
+|Qu'est-ce qui arrive en fin de support dans les six prochains mois ?
+
+|Activité
+|Qui a fait quoi, et avec quel résultat ?
+|===
+
+== Vérification
+
+Chaque écran est validé en point d'équipe sur ces critères, et couvert par un test Playwright qui en capture le rendu dans les deux thèmes et dans les deux langues.

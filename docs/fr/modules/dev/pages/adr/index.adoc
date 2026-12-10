@@ -1,0 +1,41 @@
+= Décisions d'architecture
+
+Chaque décision structurante est consignée dans une fiche courte : le contexte, le choix, ses conséquences.
+Une fiche acceptée n'est plus modifiée ; une décision qui change donne lieu à une nouvelle fiche qui remplace l'ancienne.
+
+[cols="1,4,1"]
+|===
+|N° |Décision |Statut
+
+|1 |xref:adr/0001-recorded-decisions.adoc[Les décisions d'architecture sont tracées] |Acceptée
+|2 |xref:adr/0002-go-single-binary.adoc[Go, livré en binaire unique] |Acceptée
+|3 |xref:adr/0003-postgresql.adoc[PostgreSQL pour la persistance] |Acceptée
+|4 |xref:adr/0004-openapi-source-of-truth.adoc[La spécification OpenAPI est la source de vérité] |Acceptée
+|5 |xref:adr/0005-agentless-ssh.adoc[Accès SSH sans agent, deux profils sudo] |Acceptée
+|6 |xref:adr/0006-documentation.adoc[Documentation Antora, Diátaxis et diagrammes Mermaid] |Acceptée
+|7 |xref:adr/0007-documentation-in-the-ui.adoc[La documentation est publiée dans l'interface] |Acceptée
+|8 |xref:adr/0008-internationalization.adoc[Interface et documentation multilingues et multirégions] |Acceptée
+|9 |xref:adr/0009-inventory-sources.adoc[L'inventaire vient de sources externes synchronisées] |Acceptée
+|10 |xref:adr/0010-remediation-engine.adoc[Les remédiations exécutent le code Ansible affiché] |Acceptée
+|11 |xref:adr/0011-web-interface.adoc[Interface web : Vue 3, TypeScript, surface d'attaque minimale] |Acceptée
+|12 |xref:adr/0012-authentication.adoc[Authentification déléguée, sessions côté serveur, rôles par groupes] |Acceptée
+|13 |xref:adr/0013-machine-access.adoc[Clés SSH chiffrées, clé d'hôte validée explicitement] |Acceptée
+|14 |xref:adr/0014-evaluation.adoc[Évaluation OpenSCAP par file de tâches et script d'enrobage] |Acceptée
+|15 |xref:adr/0015-remediation-on-the-machine.adoc[Ansible s'exécute sur la machine, par un script d'enrobage] |Acceptée
+|16 |xref:adr/0016-vulnerabilities.adoc[Vulnérabilités : les avis des distributions, comparés comme le gestionnaire de paquets] |Acceptée
+|17 |xref:adr/0017-alerts.adoc[Alertes : une boîte d'envoi en base, des webhooks signés, des rapports PDF] |Acceptée
+|18 |xref:adr/0018-cve-records.adoc[Description des CVE et piles logicielles : la liste CVE de MITRE, à la source] |Acceptée
+|19 |xref:adr/0019-jump-hosts.adoc[Machines de rebond : une machine de l'inventaire, un seul saut] |Acceptée
+|20 |xref:adr/0020-ssh-certificates.adoc[Certificats SSH : une autorité dans Drydock, cinq minutes par connexion] |Acceptée
+|21 |xref:adr/0021-dashboards.adoc[Tableaux de bord : un catalogue de requêtes, pas de SQL libre] |Acceptée
+|22 |xref:adr/0022-local-accounts.adoc[Comptes internes : second facteur obligatoire, changements à quatre yeux] |Acceptée
+|23 |xref:adr/0023-mail-settings.adoc[Messagerie réglée depuis la console, testée avant d'être enregistrée] |Acceptée
+|24 |xref:adr/0024-ldap-directory.adoc[Annuaire LDAP : mot de passe de l'annuaire, second facteur de Drydock] |Acceptée
+|25 |xref:adr/0025-security-keys.adoc[Clés de sécurité : un second facteur à côté du TOTP] |Acceptée
+|===
+
+== Écrire une fiche
+
+. Copier la dernière fiche sous le numéro suivant.
+. Remplir les sections _Contexte_, _Décision_ et _Conséquences_ ; une page suffit.
+. L'ajouter au tableau ci-dessus et au menu de navigation.

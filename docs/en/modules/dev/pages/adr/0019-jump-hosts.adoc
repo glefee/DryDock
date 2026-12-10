@@ -1,0 +1,31 @@
+= ADR 19 — Jump hosts: a machine of the inventory, one hop
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-12-09
+
+== Context
+
+In a company, sensitive zones (DMZ, production, administration) are not open to SSH from anywhere: they are entered through a bastion.
+Without a jump host, Drydock cannot reach these machines, which are often the most critical ones.
+
+== Decision
+
+* The bastion is a machine of the inventory, named by the machine that goes through it. It inherits everything that already exists: encrypted SSH key, host key trusted by a person, audit log, and evaluation if needed.
+* Drydock opens an SSH connection to the bastion, asks it for a TCP tunnel (`direct-tcpip`) to the target machine, then opens a second SSH session inside this tunnel. The bastion only sees ciphertext and runs no command.
+* The host key of the bastion must be trusted before any connection through it, and it is checked every time.
+* One hop only: a bastion is reached directly, and a machine others go through has no jump host. The database holds the rule, in the same transaction as the change.
+* A bastion still in use cannot be archived.
+* A failure on the bastion (unreachable, refusal, changed key, refused tunnel) gives the _Jump host failed_ state, distinct from the machine's.
+
+== Options set aside
+
+* Chained jump hosts: rare, and every hop multiplies the host keys to follow. To reconsider on request.
+* Specific bastions (Wallix, CyberArk, Teleport): their own syntaxes will come if the need is confirmed; an OpenSSH bastion covers the general case.
+* Running the commands on the bastion: the bastion would then see the audit results and the playbooks.
+
+== Consequences
+
+* The Drydock account on the bastion needs no sudo; `PermitOpen` bounds the machines it can reach, see xref:ROOT:security/sudo.adoc[].
+* The SSH key of the bastion opens a path to the zones behind it: it deserves a separate identity.
+* A bastion that fails makes every machine behind it unreachable; the page of the bastion says how many.

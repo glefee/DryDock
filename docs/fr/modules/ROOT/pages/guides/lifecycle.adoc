@@ -1,0 +1,62 @@
+= Savoir quoi redémarrer et ce qui n'est plus maintenu
+
+La page _Cycle de vie_ dit, pour chaque machine :
+
+* si sa distribution est encore maintenue, et jusqu'à quand ;
+* si elle attend un redémarrage ;
+* quels services exécutent encore du code qu'une mise à jour a remplacé ;
+* combien de ses paquets ont un correctif disponible.
+
+image::lifecycle.png[La page Cycle de vie : support, redémarrage, services à relancer]
+
+Les machines qui demandent une action viennent en tête : distribution plus maintenue, puis redémarrage requis, puis nombre de paquets à corriger.
+
+== Fin de support
+
+Les dates viennent de https://endoflife.date[endoflife.date], lues une fois par jour avec les avis de sécurité.
+Seules les distributions du parc sont lues : Rocky Linux, AlmaLinux, RHEL, Debian, Ubuntu, Alpine, entre autres.
+
+[cols="1,3"]
+|===
+|État |Sens
+
+|Maintenue
+|Mises à jour ordinaires et de sécurité.
+
+|Correctifs de sécurité seulement
+|La version ne reçoit plus que les correctifs de sécurité.
+
+|Fin proche
+|Moins de 180 jours avant la fin des correctifs de sécurité.
+
+|Plus maintenue
+|Plus aucun correctif : la machine doit changer de version.
+
+|Version inconnue
+|endoflife.date ne connaît pas cette version.
+|===
+
+La distribution de chaque image de conteneur dont le contenu a été lu est contrôlée de la même façon : une image bâtie sur une version d'Alpine qui n'est plus maintenue est signalée sous sa machine.
+
+Drydock n'affiche pas la fin de vie amont d'un logiciel empaqueté par la distribution.
+nginx 1.20, par exemple, n'est plus maintenu par nginx mais l'est par Rocky Linux 9 jusqu'en 2032 : l'afficher en fin de vie serait une fausse alerte.
+
+== Redémarrage requis
+
+Une machine attend un redémarrage :
+
+* quand elle le dit elle-même : `needs-restarting -r` sur la famille RHEL, le fichier `/run/reboot-required` sur Debian et Ubuntu ;
+* ou quand un noyau plus récent que celui en service est installé.
+
+Tant que la machine n'a pas redémarré, Drydock compare les vulnérabilités du noyau *en service*, pas du noyau installé : un noyau corrigé qui n'est pas démarré ne protège pas.
+
+== Services à relancer
+
+Après une mise à jour, un service peut continuer d'exécuter l'ancienne version d'une bibliothèque.
+Drydock en dresse la liste avec `needs-restarting -s` sur la famille RHEL et `needrestart` sur Debian, s'il est installé.
+Un tiret signifie que la machine ne sait pas le dire.
+
+== Limites
+
+* Les informations datent du dernier relevé des logiciels de la machine, une fois par jour.
+* Drydock ne redémarre ni machine ni service.

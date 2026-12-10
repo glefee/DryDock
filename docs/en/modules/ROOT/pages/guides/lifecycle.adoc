@@ -1,0 +1,62 @@
+= Know what to reboot and what is no longer maintained
+
+The _Lifecycle_ page tells, for each machine:
+
+* whether its distribution is still maintained, and until when;
+* whether it waits for a reboot;
+* which services still run code an update replaced;
+* how many of its packages have a fix available.
+
+image::lifecycle.png[The Lifecycle page: support, reboot, services to restart]
+
+The machines that call for action come first: distribution no longer maintained, then reboot required, then number of packages to fix.
+
+== End of support
+
+The dates come from https://endoflife.date[endoflife.date], read once a day with the security advisories.
+Only the distributions of the fleet are read: Rocky Linux, AlmaLinux, RHEL, Debian, Ubuntu, Alpine, among others.
+
+[cols="1,3"]
+|===
+|Status |Meaning
+
+|Maintained
+|Ordinary and security updates.
+
+|Security fixes only
+|The release only receives security fixes.
+
+|Ending soon
+|Less than 180 days before the end of security fixes.
+
+|No longer maintained
+|No fix any more: the machine must move to another release.
+
+|Unknown release
+|endoflife.date does not know this release.
+|===
+
+The distribution of each container image whose content was read is checked the same way: an image built on a release of Alpine that is no longer maintained is reported under its machine.
+
+Drydock does not show the upstream end of life of software packaged by the distribution.
+nginx 1.20, for instance, is no longer maintained by nginx but is by Rocky Linux 9 until 2032: showing it as ended would be a false alarm.
+
+== Reboot required
+
+A machine waits for a reboot:
+
+* when it says so itself: `needs-restarting -r` on the RHEL family, the file `/run/reboot-required` on Debian and Ubuntu;
+* or when a kernel newer than the running one is installed.
+
+Until the machine reboots, Drydock compares the vulnerabilities of the *running* kernel, not of the installed one: a fixed kernel that is not booted protects nothing.
+
+== Services to restart
+
+After an update, a service may keep running the old version of a library.
+Drydock lists them with `needs-restarting -s` on the RHEL family and `needrestart` on Debian, when it is installed.
+A dash means the machine cannot tell.
+
+== Limits
+
+* The information dates from the last software collection of the machine, once a day.
+* Drydock reboots neither machines nor services.

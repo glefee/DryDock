@@ -1,0 +1,33 @@
+= ADR 25 — Clés de sécurité : un second facteur à côté du TOTP
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-12-10
+
+== Contexte
+
+Le code TOTP se recopie : une page imitée peut le demander et le rejouer dans les 30 secondes.
+Une clé FIDO2 signe un défi lié à l'adresse du site, ce qui coupe court à l'hameçonnage.
+Les comptes internes et ceux de l'annuaire ont leur second facteur dans Drydock ; ceux de l'authentification unique l'ont chez le fournisseur d'identité.
+
+== Décision
+
+* WebAuthn, avec la bibliothèque `go-webauthn/webauthn`. L'identifiant de la partie de confiance est l'hôte de l'adresse publique ; sans nom de domaine (adresse IP), les clés sont désactivées et la page le dit.
+* Second facteur seulement, jamais sans mot de passe : la clé remplace le code TOTP après l'étape du mot de passe, dans le même défi en deux temps. Pas de clé résidente, pas de vérification de l'utilisateur exigée, pas d'attestation.
+* Comptes internes et de l'annuaire seulement. La personne ajoute ses clés elle-même, après une connexion de moins de 15 minutes, sans quatre yeux ; l'ajout et le retrait vont au journal d'audit et déclenchent un courriel à la personne.
+* L'état de chaque cérémonie est gardé en base, à usage unique, 5 minutes. Les clés déjà enregistrées sont exclues de l'enregistrement. Dix clés au plus par compte.
+* Un compteur de signatures qui ne progresse pas est refusé. Un échec compte comme un mauvais code dans le verrouillage du compte.
+* Le TOTP reste obligatoire à l'inscription. Une clé perdue se règle par une réinitialisation, qui efface toutes les clés.
+
+== Options écartées
+
+* Connexion sans mot de passe (passkeys, clés résidentes) : elle change le modèle de l'annuaire et du verrouillage ; à reprendre plus tard.
+* Ajout de clé à quatre yeux : la clé n'ouvre rien sans le mot de passe, et la personne est prévenue par courriel ; l'approbation alourdirait sans protéger davantage.
+* Retrait de clé en libre-service quand on l'a perdue : il faudrait un autre moyen de prouver son identité ; la réinitialisation par un administrateur le fournit déjà.
+* Vérification des attestations : elle demande une liste de fabricants à tenir à jour, pour un gain faible ici.
+
+== Conséquences
+
+* Les bancs de test et le serveur de développement doivent servir Drydock sur un nom de domaine : le banc e2e utilise `localhost`.
+* Un changement d'adresse publique invalide toutes les clés : elles sont liées à l'ancien nom.
+* Le second facteur d'un compte peut désormais être le TOTP ou une clé ; l'audit de connexion le précise (`factor`).

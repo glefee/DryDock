@@ -1,0 +1,21 @@
+= ADR 2 — Go, livré en binaire unique
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+Drydock ouvre de nombreuses connexions SSH en parallèle, détient des secrets et doit s'installer simplement.
+Python avec FastAPI a été envisagé pour sa proximité avec l'écosystème Ansible.
+
+== Décision
+
+Le serveur et la ligne de commande sont écrits en Go et livrés dans un seul binaire statique, `drydock`.
+
+== Conséquences
+
+* Installation et mise à jour par remplacement d'un fichier, sans interpréteur ni environnement virtuel.
+* Sûreté mémoire, concurrence native pour les tâches SSH, bibliothèque SSH maintenue par l'équipe Go.
+* Peu de dépendances, analysables avec `govulncheck`, qui ne signale que les vulnérabilités atteintes par le code.
+* L'exécution de code Ansible, si elle est retenue pour les remédiations, demandera un composant externe au binaire.

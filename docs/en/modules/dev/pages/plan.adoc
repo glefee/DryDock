@@ -1,0 +1,311 @@
+= Development plan
+
+Development proceeds in short iterations.
+Each iteration delivers a usable increment and ends with a team review where the features are checked together.
+
+== Working rules
+
+=== How an iteration runs
+
+. *Kickoff*: review of the iteration's stories, scope adjustment, open decisions settled.
+. *Development*: one story at a time, with its tests.
+. *Team review*: demonstration on the test environment, check of each story against the "To check together" list, then a decision: accepted, to be reworked, or postponed.
+. *Short retrospective*: what we keep, what we change for the next iteration.
+
+An iteration is only closed once the team review has accepted it.
+
+=== Definition of "done"
+
+A story is done when:
+
+* the code follows the xref:conventions.adoc[development conventions] and `make check` passes;
+* the code is covered by *unit tests* (`go test`), including error cases and hostile inputs;
+* every screen added or modified is covered by a *Playwright test* that replays the user journey;
+* the API is described in `api/openapi.yaml` and the corresponding command exists in the CLI;
+* the security checks pass: static analysis, `govulncheck`, verification of rights per role, an audit log entry for every action;
+* the interface text is in the French and English catalogues, and the Playwright tests pass in both languages;
+* the Antora documentation is up to date in French and in English, including the threat model if the story touches access, secrets or command execution;
+* continuous integration is green.
+
+=== Test environment
+
+* *Target machines*: containers with `sshd` and both sudo profiles, on at least one distribution of the RHEL family and one of the Debian family.
+* *OpenID*: a local test provider, to run the sign-in journeys in Playwright.
+* *External feeds* (CVE, EPSS, KEV, end of life): frozen copies in the test repository, for reproducible results without network access.
+
+== Iterations
+
+=== Iteration 0 — Foundations
+
+Goal:: A complete chain, from code to interface test, on an empty application.
+
+Stories::
+* Go skeleton, HTTP server, `/healthz`. _(done)_
+* Antora documentation, threat model and sudo documentation as drafts. _(done)_
+* Development conventions, linters, git hooks, architecture decisions. _(done)_
+* Mermaid diagrams rendered by a local Kroki server, strict documentation build. _(done)_
+* PostgreSQL and versioned migrations. _(done)_
+* Generation of the server, the CLI client and the web client from the OpenAPI specification. _(done)_
+* Visual direction of the interface, on mock-ups, following xref:interface.adoc[]. _(done)_
+* Web interface shell in Vue 3 and TypeScript, embedded in the binary, with a strict content security policy. See xref:adr/0011-web-interface.adoc[]. _(done)_
+* Multilingual and multi-region foundation: French and English catalogues, regional formats, language selection. See xref:adr/0008-internationalization.adoc[]. _(done)_
+* Antora theme in the colours of the interface, documentation embedded and served under `/docs`. See xref:adr/0007-documentation-in-the-ui.adoc[]. _(done)_
+* Playwright bench driven against the real server. _(done)_
+* Docker container image and compose file. _(done)_
+* Test environment described above: target machines and OpenID provider.
+* API and command-line references generated in the documentation. See xref:documentation.adoc[]. _(done)_
+* Prose checking with Vale.
+* Continuous integration: formatting, linters, tests, `govulncheck`, Playwright, documentation build. GitHub Actions workflow written, to be validated once the repository is hosted.
+
+Decisions to make at kickoff::
+* Go module path, once the repository hosting is settled. The repository is local for now.
+
+To check together::
+* A cloned repository builds and tests in one command.
+* A Playwright test opens the interface and reads the version returned by the API.
+* The dashboard mock-ups are validated, in both themes.
+* The documentation opens from the interface, with the same appearance.
+* The interface and the documentation switch from French to English; dates and numbers follow the chosen region.
+
+=== Iteration 1 — Authentication and rights
+
+Goal:: Nobody gets in without an identity, and every action is attributed. See xref:adr/0012-authentication.adoc[].
+
+Stories::
+* OpenID Connect sign-in (PKCE), session, sign-out. _(done)_
+* Roles mapped to OpenID groups: read-only, operator, administrator. Deny by default. _(done)_
+* API tokens with limited scope and expiry, for the CLI and automation. _(done)_
+* Append-only audit log, hash-chained, browsable. _(done)_
+* `drydock login` and CLI configuration. _(done)_
+* Immediate cut and blocking of a person's access by an administrator. _(done)_
+* Action and audit entry in the same transaction. _(done)_
+* Keycloak test realm, with one account per role. _(done)_
+
+To check together::
+* Sign-in and sign-out in the interface.
+* A reader can neither see nor call an operator action, through the interface or through the API.
+* A revoked token is refused immediately.
+* Every action of the demonstration appears in the log.
+
+=== Iteration 2 — Inventory and SSH access
+
+Goal:: Register a machine and prove that Drydock can reach it. See xref:adr/0013-machine-access.adoc[] and xref:ROOT:guides/register-machine.adoc[].
+
+Stories::
+* Machines: creation, modification, archiving. _(done)_
+* Groups and tags, filters and search. _(done)_
+* SSH identities: keys encrypted at rest, never returned by the API. _(done)_
+* Host key validation on first connection, alert on change. _(done)_
+* Connection test and detection of the available sudo profile (audit, remediation). _(done)_
+* Collection of basic facts: distribution, version, kernel, architecture. _(done)_
+
+To check together::
+* Adding a machine, validating its fingerprint, successful connection test.
+* A changed host key blocks the connection.
+* No API response contains a private key.
+
+=== Iteration 3 — Inventory sources
+
+Goal:: Populate the inventory from the existing registers, without retyping. See xref:adr/0009-inventory-sources.adoc[] and xref:ROOT:guides/inventory-sources.adoc[].
+
+Stories::
+* Concept of an inventory source: type, configuration, access secret, synchronisation frequency, mapping of groups and tags. _(done, mapping fixed per type)_
+* Ansible inventory source: file uploaded by hand or read from a git repository. _(done)_
+* NetBox source. _(done)_
+* OpenNebula source. _(done)_
+* FreeIPA source. _(done)_
+* Scan of an IP range: machines found are proposed for registration, never added automatically. _(done, see xref:ROOT:guides/network-scan.adoc[])_
+* Reconciliation between sources and with existing data: no duplicates, conflicts flagged. _(done)_
+* Machine gone from its source: flagged, then archived after a delay, history kept. _(done)_
+
+To check together::
+* An Ansible inventory read from a git repository creates the machines and their groups; a change in the repository is picked up at the next synchronisation.
+* A synchronisation run twice creates no duplicate.
+* A machine removed from the source is flagged, not deleted.
+* A scan finds the test machines and ignores those already registered.
+
+=== Iteration 4 — OpenSCAP evaluation
+
+Goal:: Launch an evaluation and read a clean report, with its history.
+
+Stories::
+* Baseline management: loading of a SCAP XML file and, if needed, of a tailoring file; validation, versioning, choice of profile (ANSSI BP-028 by level, among others). See xref:ROOT:remediation.adoc[]. _(done, without tailoring files; see xref:adr/0014-evaluation.adoc[] and xref:ROOT:guides/evaluate.adoc[])_
+* Assignment of a baseline to a machine or to a group. _(done)_
+* Task queue: launch, tracking, cancellation, resumption after a server restart. _(done)_
+* Secure reading of the results and display by Drydock: score, rules by severity and by state, detail of a rule. _(done)_
+* Report history per machine. _(done)_
+
+To check together::
+* BP-028 evaluation launched from the interface and from the CLI.
+* The report is displayed, can be filtered, and the detail of a rule is readable.
+* Two successive evaluations appear in the history.
+
+=== Iteration 5 — Waivers and drift
+
+Goal:: Reports that reflect the reality of the fleet and flag regressions.
+
+Stories::
+* Waiver on a rule, for a machine or a group. The justification and the expiry date are mandatory; the author and the approver are recorded. _(done, see xref:ROOT:guides/waivers.adoc[]; the approver is an administrator other than the author, the expiry is one year away at most)_
+* Adjustment of the values of a baseline (tailoring).
+* Score over time, per machine and per group. _(done in iteration 11: trend of the fleet or of a group and score per group in the dashboard; see xref:ROOT:guides/dashboard.adoc[])_
+* Comparison of two reports. _(partial: each report is compared with the previous one)_
+* Scheduled evaluations. _(done, the period is carried by the assigned profile)_
+* Alert when a compliant rule no longer is, or when a waiver expires. _(partial: regression shown in the report and in the audit log; email alerts come with notifications)_
+
+To check together::
+* A waiver without a justification or without an expiry is rejected, by the interface and by the API alike.
+* A waived rule leaves the score and remains visible as waived, with its justification.
+* An expired waiver reappears as failing.
+* A regression provoked on a test machine is detected.
+
+=== Iteration 6 — Remediation
+
+Goal:: Fix remotely while seeing exactly what will be executed.
+
+Stories::
+* Display of the Ansible remediation code of each rule, variables resolved. See xref:ROOT:remediation.adoc[]. _(done, see xref:ROOT:guides/remediate.adoc[])_
+* Application: one rule on one machine, one rule on a group, all failing rules of a machine. _(done; for a group, one playbook per machine)_
+* Confirmation screen: code, target machines, applicable waivers. _(done)_
+* Recent authentication required, optional double validation. _(done)_
+* Built-in execution engine: `ansible-core` isolated from the server. See xref:adr/0010-remediation-engine.adoc[]. _(done differently: Ansible runs on the machine, see xref:adr/0015-remediation-on-the-machine.adoc[])_
+* Dry run before execution, with the differences displayed. _(done)_
+* Snapshot of the machine before the action, when the hypervisor allows it. _(done for libvirt; without a snapshot, nothing is applied)_
+* Local fix: Ansible code attached to a rule the baseline cannot fix, reviewed and versioned. _(done, reviewed by a second administrator)_
+* Automatic re-evaluation after the action, result in the history. _(done)_
+
+To check together::
+* The code displayed for a rule matches what is executed.
+* A failing rule becomes compliant after remediation.
+* A machine without the remediation sudo profile does not offer the action.
+
+=== Iteration 7 — Software and containers
+
+Goal:: Know what runs on each machine.
+
+Stories::
+* Inventory of packages and services. _(done, see xref:ROOT:guides/software.adoc[])_
+* Recognition of software stacks: nginx, FreeIPA, Docker, Podman, databases, etc. _(done)_
+* Inventory of Docker and Podman containers and of their images. _(done, rootless containers included)_
+* SBOM per machine and per image. _(done in CycloneDX; per image for Debian, Ubuntu and Alpine)_
+* Search across the whole fleet: "where does this software run, and in which version". _(done)_
+
+To check together::
+* The page of a test machine lists its stacks and its containers.
+* Searching for a piece of software returns the right machines.
+
+=== Iteration 8 — Vulnerabilities
+
+Goal:: A list of CVEs sorted by real urgency.
+
+Stories::
+* Collection of feeds: vendor advisories, OSV, EPSS, CISA KEV. _(done for Rocky Linux, AlmaLinux, Debian and Alpine; see xref:adr/0016-vulnerabilities.adoc[] and xref:ROOT:guides/vulnerabilities.adoc[])_
+* Matching against packages and images, taking backported fixes into account. _(done)_
+* Prioritisation: known exploitation, probability of exploitation, severity, exposure. _(done, without the exposure criterion)_
+* Views per machine, per group, per CVE, per software. _(done; per software, through the filter on the package name and per software stack)_
+* Description of each CVE from MITRE's CVE List, and CVEs per system or application stack. _(done; see xref:adr/0018-cve-records.adoc[])_
+* Acceptance of a risk, on the model of waivers. _(done, for a machine)_
+
+To check together::
+* A known CVE on a test machine is found; a CVE fixed by a backport is not.
+* A CVE from the KEV catalogue rises to the top.
+
+=== Iteration 9 — Updates, end of life, reboot
+
+Goal:: Fix CVEs from the console and anticipate ends of support.
+
+Stories::
+* End of life of distributions and software: current state and deadlines. _(done for distributions and images; not for packaged software, see xref:ROOT:guides/lifecycle.adoc[])_
+* Reboot required: kernel and services to restart. _(done)_
+* Launching of updates: per CVE, per machine, per group. _(done, on the remediation chain; see xref:ROOT:guides/remediate.adoc[])_
+* Safeguards: prior simulation, maintenance windows, progressive rollout, snapshot. _(done)_
+* New scan after update. _(done: software collected and vulnerabilities computed again)_
+
+To check together::
+* A machine at end of support is flagged, with its date.
+* An update launched from the console makes the targeted CVE disappear.
+* An action outside a maintenance window is refused.
+
+=== Iteration 10 — Alerts and integrations
+
+Goal:: Be notified without opening the console.
+
+Stories::
+* Email when a CVE is published for software present in the fleet. _(done; see xref:ROOT:guides/alerts.adoc[])_
+* Alert rules per group and per urgency level. _(done)_
+* Weekly digest. _(done)_
+* Webhooks. _(done, signed with HMAC-SHA256)_
+* Metrics in Prometheus format. _(done)_
+* PDF export of a report. _(done, produced by the server; see xref:adr/0017-alerts.adoc[])_
+
+To check together::
+* Injecting a test CVE triggers an email to the right recipients, and only one.
+* The PDF of a report is presentable to an auditor.
+
+=== Iteration 11 — Hardening and version 1.0
+
+Goal:: A version a third party can install, verified end to end.
+
+Stories::
+* Docker container image published and signed, unprivileged execution. _(done: signed keyless by cosign on publication, user 65532, read-only file system; publication to be validated on the first release)_
+* Signed releases, published SBOM. _(done: reproducible binaries, `SHA256SUMS`, CycloneDX SBOMs for Go and the web)_
+* Full review of the threat model and internal penetration test. _(done for the review: each rule has its control and test, see xref:ROOT:security/threat-model.adoc[]; a penetration test by a third party is still to be run)_
+* Drydock audited by itself: OpenSCAP and CVE report of its own installation. _(done, see xref:ROOT:operations/self-audit.adoc[])_
+* Installation, operations, backup and upgrade documentation. _(done; see xref:ROOT:operations/install.adoc[])_
+* Configurable dashboard: default executive and operations views, private or shared dashboards made of cards (indicator, line, area, bars, columns, donut, table, heatmap), on a catalogue of read-only queries; history of vulnerabilities. _(done; see xref:ROOT:guides/dashboard.adoc[] and xref:adr/0021-dashboards.adoc[])_
+* Master key rotation. _(done; see xref:ROOT:operations/secret-key.adoc[])_
+
+To check together::
+* Installation from scratch following the documentation alone.
+* Each point of the threat model has an associated control and test.
+
+=== Iteration 12 — Enterprise access
+
+Goal:: Reach closed zones and do without permanent keys on the machines.
+
+Stories::
+* Jump hosts: a machine of the inventory relays the SSH connection, one hop. _(done; see xref:adr/0019-jump-hosts.adoc[] and xref:ROOT:guides/register-machine.adoc[])_
+* Short-lived SSH certificates: Drydock signs a certificate of a few minutes for each connection, the machines trust its authority. _(done; see xref:adr/0020-ssh-certificates.adoc[])_
+* Authentication set in _Settings_: OIDC, an LDAP directory, or internal accounts with a mandatory second factor, for small organisations. Changed with four eyes, with no way to lock oneself out. _(done: local accounts, LDAP directory, session lifetimes, security keys and four eyes; see xref:ROOT:security/authentication.adoc[], xref:adr/0022-local-accounts.adoc[], xref:adr/0024-ldap-directory.adoc[] and xref:adr/0025-security-keys.adoc[])_
+* Mail set in _Settings_: SMTP service templates, a required test before saving, four-eyes changes, security notices. _(done; see xref:ROOT:security/mail.adoc[] and xref:adr/0023-mail-settings.adoc[])_
+* Host key authority: a machine that presents a host certificate signed by the company's authority is recognised without manual verification.
+
+To check together::
+* A machine behind an OpenSSH bastion of the lab, restricted by `PermitOpen`, is evaluated.
+* A machine of the lab set up with `TrustedUserCAKeys`, without `authorized_keys`, is evaluated.
+
+=== Iteration 13 — Exposure surface and cryptographic inventory
+
+Goal:: Know what each machine exposes and with which cryptography.
+
+Stories::
+* Listening ports and their processes.
+* TLS certificates: expiry, issuer, algorithms.
+* Local accounts, sudo rules and `authorized_keys`.
+* Cryptographic inventory: SSH and TLS algorithms in use, readiness for the post-quantum migration.
+
+=== Iteration 14 — Fewer false positives: VEX and CSAF
+
+Goal:: Report only the vulnerabilities that can really be exploited.
+
+Stories::
+* Reading the CSAF advisories and VEX statements of vendors.
+* A CVE the vendor declares not exploitable is shown as such, with its justification.
+
+=== Iteration 15 — Export to the SIEM
+
+Goal:: Let the security operations centre see what Drydock sees.
+
+Stories::
+* Sending the audit log and the events (new flaw, regression, failure) over syslog and in the OCSF format.
+
+=== Iteration 16 — Scoped rights
+
+Goal:: Delegate a part of the fleet without opening the rest.
+
+Stories::
+* A role granted on groups: the operator of a subsidiary only sees and acts on its machines.
+
+== After version 1.0
+
+Semaphore integration::
+Semaphore as an inventory source and as a remediation execution engine. See xref:adr/0010-remediation-engine.adoc[].

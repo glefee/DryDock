@@ -1,0 +1,30 @@
+= Developing Drydock
+
+This part is for those who modify Drydock.
+It follows the same layout as the user documentation.
+
+[cols="1,3"]
+|===
+|You want to… |Read…
+
+|Build the project for the first time
+|xref:getting-started.adoc[]
+
+|Understand how the software is organised
+|xref:architecture.adoc[]
+
+|Know why a choice was made
+|xref:adr/index.adoc[]
+
+|Write compliant code, tests or commits
+|xref:conventions.adoc[]
+
+|Design or modify a screen
+|xref:interface.adoc[]
+
+|Write or generate the documentation
+|xref:documentation.adoc[]
+
+|Know what is planned and in what order
+|xref:plan.adoc[]
+|===

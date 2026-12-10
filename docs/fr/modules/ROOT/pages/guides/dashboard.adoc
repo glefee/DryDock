@@ -1,0 +1,64 @@
+= Lire le tableau de bord et composer le sien
+
+Le _Tableau de bord_ est le premier onglet de Drydock.
+Il réunit sur un écran des cartes : indicateurs, courbes, barres, anneaux, tableaux et cartes de chaleur.
+Deux tableaux sont fournis ; chacun peut en composer d'autres, pour lui seul ou pour tous.
+
+== Les tableaux par défaut
+
+_Vue direction_:: pour la DSI et le RSSI. Une phrase résume le score de conformité, l'objectif, l'évolution et les failles exploitées. Suivent la conformité, les CVE exploitées, le délai de correction, les CVE graves en retard, les systèmes non maintenus, la couverture d'évaluation, puis l'évolution de la conformité et des CVE, les machines les plus exposées, la conformité par groupe, les fins de support et les CVE prioritaires.
+
+image::dashboard-direction.png[La vue direction : verdict, indicateurs, courbes, répartition des CVE par machine et par sévérité, fins de support, CVE prioritaires]
+
+_Vue technique_:: pour les équipes d'exploitation : machines en échec, redémarrages requis, évaluations anciennes, opérations par jour, paquets les plus vulnérables, correctifs à appliquer, CVE par groupe et sévérité, machines à dépanner.
+
+image::dashboard-technical.png[La vue technique : indicateurs d'exploitation, opérations par jour, paquets vulnérables, systèmes, fraîcheur des évaluations]
+
+Les tableaux par défaut ne se modifient pas : _Dupliquer_ en fait une copie que vous pouvez changer.
+
+== Périmètre et période
+
+Le bandeau choisit le tableau, le périmètre (tout le parc ou un groupe) et la période : 7, 30 ou 90 jours, ou un an.
+La période règle l'étendue des courbes et le point de comparaison des indicateurs.
+Le tableau, le périmètre et la période sont dans l'adresse de la page : un lien partagé montre la même vue.
+
+Chaque titre de carte porte une infobulle qui dit ce que la carte compte.
+Survolez une barre, une part ou un jour pour lire sa valeur ; _Données_ affiche les mêmes valeurs dans un tableau.
+Un nom de machine ou de CVE ouvre sa fiche.
+
+== Le verdict
+
+Le score de conformité est la moyenne du dernier score OpenSCAP de chaque machine évaluée du périmètre.
+Le verdict le compare à l'objectif, 90 % par défaut, qu'un administrateur règle dans _Réglages_ → _Objectif de conformité_, et à sa valeur au début de la période.
+Quand des dérogations sont en vigueur, il donne aussi le score sans les règles qu'elles couvrent ; l'écart est la part de risque acceptée.
+
+== Composer un tableau
+
+_Nouveau tableau_ part d'une page vide ; _Dupliquer_ part du tableau affiché.
+En mode édition, chaque carte a ses outils : avancer, reculer, changer de largeur (2 à 12 colonnes sur 12), modifier, retirer.
+_Ajouter une carte_ ouvre l'éditeur.
+
+image::dashboard-editor.png[L'éditeur de carte : donnée, mesure, regroupements, filtres, visualisation et aperçu]
+
+L'éditeur suit six étapes, chacune avec son infobulle :
+
+. _Donnée_ : vulnérabilités, conformité, machines, exceptions, opérations ou logiciels.
+. _Mesure_ : par exemple le nombre de CVE ouvertes, de machines touchées, l'EPSS maximal ou le délai médian de correction.
+. _Regrouper par_, puis éventuellement _Puis par_ : jour, machine, groupe, sévérité, système, paquet, ancienneté… Sans regroupement, la carte donne un seul chiffre.
+. _Filtres_ : groupe, sévérité minimale, faille exploitée, correctif disponible, ancienneté, état, support, échéance…
+. _Visualisation_ : seules les visualisations adaptées sont proposées ; une courbe demande un regroupement par jour, un indicateur aucun regroupement.
+. _Présentation_ : titre, description, nombre de lignes, largeur et objectif éventuel.
+
+L'aperçu se met à jour à chaque choix.
+_Enregistrer le tableau_ conserve le nom, la description et les cartes.
+
+== Partage et droits
+
+Un tableau est personnel tant que _Partager avec tous les utilisateurs_ n'est pas coché.
+Un tableau partagé apparaît dans la liste de tous, avec le nom de son auteur, en lecture seule ; chacun peut le dupliquer.
+Seul son auteur le modifie ; un administrateur peut aussi modifier ou supprimer un tableau partagé, jamais un tableau personnel, qui reste invisible des autres.
+Chaque création, modification et suppression est inscrite au journal d'audit.
+
+Aucune requête libre n'est possible : chaque carte choisit dans un catalogue de requêtes écrites et testées dans Drydock, en lecture seule.
+Voir xref:dev:adr/0021-dashboards.adoc[l'ADR 21].
+L'API est sous `/api/v1/dashboards`, `/api/v1/dashboard-catalogue` et `/api/v1/dashboard-queries`.

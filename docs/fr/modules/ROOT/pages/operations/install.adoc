@@ -1,0 +1,195 @@
+= Installer Drydock
+
+Cette page installe Drydock avec Docker Compose ou Podman Compose, derrière un reverse proxy TLS.
+Comptez une heure, fournisseur d'identité compris.
+
+== Ce qu'il faut
+
+[cols="1,3"]
+|===
+|Élément |Attendu
+
+|Hôte
+|Linux, Docker 24 ou plus, ou Podman 4.4 ou plus avec `podman compose`. À titre indicatif : 2 processeurs, 2 Gio de mémoire, 20 Gio de disque pour quelques centaines de machines.
+
+|Fournisseur d'identité
+|OpenID Connect : Keycloak, Microsoft Entra ID, Authentik… Un client confidentiel, avec le flux _authorization code_, qui place les groupes de l'utilisateur dans le jeton d'identité.
+
+|Reverse proxy
+|Termine TLS devant Drydock : nginx, HAProxy, Caddy, Traefik… Drydock lui-même n'écoute qu'en HTTP, sur la boucle locale.
+
+|Flux sortants
+|SSH (port 22 par défaut) vers les machines gérées ; HTTPS vers le fournisseur d'identité et les flux de vulnérabilités (voir xref:guides/vulnerabilities.adoc#_flux_et_réseau[Flux et réseau]) ; le serveur de courrier et les webhooks des alertes, s'il y en a.
+|===
+
+== Vérifier ce que vous installez
+
+Chaque version publie ses binaires, leurs SBOM au format CycloneDX, un fichier `SHA256SUMS` et l'image de conteneur.
+Les sommes de contrôle et l'image sont signées par https://www.sigstore.dev/[Sigstore], sans clé : la signature prouve qu'elles ont été produites par le flux de publication du dépôt, à partir de l'étiquette de version.
+
+Vérifiez-les avec https://docs.sigstore.dev/cosign/system_config/installation/[cosign] avant tout déploiement.
+Dans les commandes ci-dessous, remplacez `<dépôt>` par le chemin du dépôt de Drydock sur GitHub, `<organisation>` par son propriétaire et `<version>` par la version, par exemple `v1.0.0`.
+
+[source,shell]
+----
+# Les fichiers de la version.
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/<dépôt>/.github/workflows/release.yml@refs/tags/<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum --check --ignore-missing SHA256SUMS
+
+# L'image, désignée par son empreinte (donnée dans les notes de version).
+cosign verify ghcr.io/<organisation>/drydock@sha256:<empreinte> \
+  --certificate-identity "https://github.com/<dépôt>/.github/workflows/release.yml@refs/tags/<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+----
+
+Désignez toujours l'image par son empreinte, pas par son étiquette : une étiquette peut être déplacée, une empreinte non.
+
+Le SBOM du serveur est aussi attaché à l'image, sous forme d'attestation signée :
+
+[source,shell]
+----
+cosign verify-attestation --type cyclonedx ghcr.io/<organisation>/drydock@sha256:<empreinte> \
+  --certificate-identity "https://github.com/<dépôt>/.github/workflows/release.yml@refs/tags/<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+----
+
+== Déclarer Drydock auprès du fournisseur d'identité
+
+. Créez un client confidentiel, par exemple `drydock`.
+. Adresse de retour autorisée : `https://<adresse de Drydock>/auth/callback`.
+. Faites figurer les groupes de l'utilisateur dans le jeton d'identité, sous la revendication `groups` (ou une autre, à donner dans `DRYDOCK_OIDC_GROUPS_CLAIM`).
+. Créez trois groupes, ou reprenez des groupes existants : administrateurs, opérateurs et lecteurs de Drydock.
+Un utilisateur qui n'est dans aucun d'eux est refusé.
+
+Les rôles sont décrits dans xref:security/access.adoc[].
+
+== Préparer la configuration
+
+Placez le fichier `deploy/compose.yaml` de la version dans un répertoire réservé à Drydock, lisible par root seul, et écrivez à côté un fichier `.env` :
+
+[source,shell]
+----
+install -d -m 0700 /opt/drydock && cd /opt/drydock
+umask 077
+cat > .env <<EOF
+DRYDOCK_IMAGE=ghcr.io/<organisation>/drydock@sha256:<empreinte>
+DRYDOCK_DB_PASSWORD=$(openssl rand -hex 24)
+DRYDOCK_SECRET_KEY=$(openssl rand -base64 32)
+DRYDOCK_PUBLIC_URL=https://drydock.example.org
+DRYDOCK_OIDC_ISSUER=https://sso.example.org/realms/it
+DRYDOCK_OIDC_CLIENT_ID=drydock
+DRYDOCK_OIDC_CLIENT_SECRET=<secret du client>
+DRYDOCK_ADMIN_GROUPS=drydock-admins
+DRYDOCK_OPERATOR_GROUPS=drydock-operators
+DRYDOCK_VIEWER_GROUPS=drydock-viewers
+EOF
+----
+
+[IMPORTANT]
+====
+`DRYDOCK_SECRET_KEY` chiffre les clés SSH privées que Drydock garde.
+Sans elle, une sauvegarde de la base est inutilisable : copiez-la dans votre coffre à secrets *maintenant*, à part des sauvegardes.
+====
+
+Les autres variables sont décrites dans xref:security/access.adoc[].
+
+=== Autorité de certification interne
+
+L'image ne connaît que les autorités de certification publiques.
+Si le fournisseur d'identité, le serveur de courrier ou un webhook présente un certificat signé par une autorité interne, Drydock refuse de s'y connecter : `x509: certificate signed by unknown authority`.
+
+Donnez-lui alors le magasin de certificats de l'hôte, qui contient déjà votre autorité :
+
+[source,shell]
+----
+install -m 0644 /etc/pki/tls/certs/ca-bundle.crt ca-certificates.crt      # famille RHEL
+install -m 0644 /etc/ssl/certs/ca-certificates.crt ca-certificates.crt    # famille Debian
+----
+
+puis, dans `compose.yaml`, sous le service `drydock` :
+
+[source,yaml]
+----
+    volumes:
+      - ./ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro,Z
+----
+
+On monte une *copie* : l'option `Z` lui donne une étiquette SELinux propre au conteneur, sans toucher au fichier du système.
+Refaites la copie quand le magasin de l'hôte change.
+
+== Démarrer
+
+[source,shell]
+----
+docker compose --file compose.yaml up --detach     # ou : podman compose …
+docker compose --file compose.yaml ps
+----
+
+Au premier démarrage, Drydock crée son schéma dans la base, puis écrit dans son journal une ligne `drydock started` avec la version du schéma.
+Le conteneur est déclaré sain quand `/readyz` répond, c'est-à-dire quand la base est jointe.
+
+Le conteneur tourne sans privilèges : utilisateur 65532, système de fichiers en lecture seule, aucune capacité Linux, `no-new-privileges`.
+Seul `/tmp` est inscriptible, en mémoire : les flux de vulnérabilités y sont téléchargés avant d'être lus, d'où sa taille de 1,1 Gio au plus.
+Sans `/tmp` inscriptible, Drydock refuse de démarrer.
+L'image ne contient que le binaire de Drydock et les certificats racines : ni shell, ni gestionnaire de paquets.
+Drydock n'est publié que sur `127.0.0.1:8443`.
+
+== Placer le reverse proxy
+
+Le reverse proxy termine TLS et transmet à `http://127.0.0.1:8443`.
+Exemple avec nginx :
+
+[source,nginx]
+----
+server {
+    listen 443 ssl http2;
+    server_name drydock.example.org;
+
+    ssl_certificate     /etc/pki/tls/certs/drydock.crt;
+    ssl_certificate_key /etc/pki/tls/private/drydock.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 128m;  # le plus gros envoi : une baseline SCAP, 128 Mio au plus
+
+    location / {
+        proxy_pass http://127.0.0.1:8443;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 120s;
+    }
+}
+----
+
+Pour que le journal d'audit inscrive l'adresse de l'utilisateur et non celle du proxy, déclarez le proxy dans `DRYDOCK_TRUSTED_PROXIES`.
+Vu de Drydock dans son conteneur, le proxy est la passerelle du réseau de Compose :
+
+[source,shell]
+----
+docker network inspect drydock_internal --format '{{(index .IPAM.Config 0).Gateway}}'   # Docker
+podman network inspect drydock_internal --format '{{range .Subnets}}{{.Gateway}}{{end}}' # Podman
+# puis, dans .env :
+DRYDOCK_TRUSTED_PROXIES=<passerelle>
+----
+
+Redémarrez ensuite Drydock (`up --detach`), puis vérifiez, dans _Activité_, que la dernière connexion porte bien l'adresse de votre poste.
+
+Seul l'en-tête `X-Forwarded-For` d'un proxy déclaré est lu ; Drydock y prend la dernière adresse qui n'est pas elle-même un proxy déclaré.
+Un client qui écrit son propre en-tête ne peut donc pas se faire passer pour un autre.
+
+== Premier accès
+
+. Ouvrez `https://drydock.example.org` et connectez-vous avec un compte du groupe des administrateurs.
+. Ouvrez _Réglages_ et _Accès_ pour vérifier les rôles.
+. Créez la clé SSH de Drydock (_Inventaire_ › _Clés SSH_) et déployez sa partie publique sur les machines, avec les droits sudo décrits dans xref:security/sudo.adoc[].
+. Enregistrez une première machine : xref:guides/register-machine.adoc[].
+
+Pour la ligne de commande et les intégrations, voir xref:guides/cli.adoc[].
+
+== Ensuite
+
+* xref:operations/operate.adoc[Exploiter Drydock au quotidien]
+* xref:operations/backup.adoc[Sauvegarder et restaurer]
+* xref:operations/upgrade.adoc[Mettre à jour]

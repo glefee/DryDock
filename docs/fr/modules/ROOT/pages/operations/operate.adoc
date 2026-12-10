@@ -1,0 +1,85 @@
+= Exploiter Drydock au quotidien
+
+== Ce que Drydock fait seul
+
+Sans intervention, le serveur :
+
+* relit les flux de vulnérabilités une fois par jour, et dès qu'une machine d'une distribution nouvelle est relevée ;
+* lance les évaluations planifiées ;
+* synchronise les sources d'inventaire à l'intervalle choisi pour chacune ;
+* envoie les alertes et les synthèses aux heures prévues.
+
+Il ne modifie jamais une machine sans qu'un opérateur l'ait demandé.
+
+== Savoir s'il va bien
+
+[cols="1,3"]
+|===
+|Point de contrôle |Ce qu'il dit
+
+|`/healthz`
+|Le processus répond. Pour une sonde de vivacité.
+
+|`/readyz`
+|Le processus répond *et* joint sa base. C'est ce que vérifie la commande `drydock health`, utilisée par le contrôle de santé de l'image.
+
+|`/api/v1/metrics`
+|L'état du parc et l'âge de chaque flux, au format de Prometheus, avec un jeton du rôle lecteur. Voir xref:guides/alerts.adoc#_superviser_avec_prometheus[Superviser avec Prometheus].
+|===
+
+Alertes utiles à poser sur les métriques :
+
+* `drydock_feed_age_seconds` au-delà de deux jours : un flux n'est plus lu, les vulnérabilités récentes manquent ;
+* `drydock_machines_unreachable` qui monte : clé SSH retirée, pare-feu, machine éteinte ;
+* l'absence de la série elle-même : Drydock ne répond plus.
+
+== Lire le journal
+
+Drydock écrit son journal sur la sortie d'erreur, une ligne JSON par évènement :
+
+[source,shell]
+----
+docker compose --file compose.yaml logs --follow drydock
+----
+
+Le niveau `ERROR` signale une requête ou une tâche en échec ; `WARN` une situation tolérée, comme un service en HTTP sur la boucle locale.
+Le journal ne contient ni secret, ni clé, ni jeton.
+
+Ce journal technique est distinct du *journal d'audit*, qui trace chaque action des utilisateurs dans la base, chaîné par empreintes : voir xref:security/audit-log.adoc[].
+Vérifiez sa chaîne régulièrement, avec un jeton administrateur :
+
+[source,shell]
+----
+drydock audit verify
+----
+
+== Connexions sortantes
+
+Le serveur ouvre des connexions vers :
+
+* les machines gérées, en SSH ;
+* le fournisseur d'identité, en HTTPS ;
+* les cinq flux de vulnérabilités, en HTTPS, sauf si `DRYDOCK_VULN_FEEDS=off` ou s'ils sont redirigés vers un miroir ;
+* le serveur de courrier et les webhooks des alertes, s'ils sont configurés ;
+* les hyperviseurs, en SSH, pour l'instantané avant remédiation, s'il est configuré.
+
+Rien d'autre : un pare-feu sortant peut s'en tenir à cette liste.
+
+== Tâches régulières
+
+[cols="1,2"]
+|===
+|Fréquence |Tâche
+
+|Chaque jour
+|Vérifier que la sauvegarde de la nuit a eu lieu (xref:operations/backup.adoc[]).
+
+|Chaque semaine
+|Regarder si une nouvelle version de Drydock est publiée ; vérifier la chaîne du journal d'audit.
+
+|Chaque trimestre
+|Restaurer une sauvegarde sur une instance de test ; revoir les membres des groupes Drydock chez le fournisseur d'identité et les jetons d'API.
+
+|Chaque année, ou au départ d'une personne qui la connaissait
+|Changer la clé maîtresse (xref:operations/secret-key.adoc[]) et la clé SSH de Drydock sur les machines.
+|===

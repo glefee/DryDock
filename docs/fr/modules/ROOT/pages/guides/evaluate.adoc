@@ -1,0 +1,102 @@
+= Évaluer une machine
+
+Une évaluation compare une machine à un profil d'une baseline SCAP, par exemple un niveau d'ANSSI BP-028, et produit un rapport règle par règle.
+Elle ne modifie rien sur la machine.
+
+Il faut au préalable une machine enregistrée dont la clé d'hôte est validée (voir xref:guides/register-machine.adoc[]), et le script d'audit installé sur cette machine (voir xref:security/sudo.adoc[]).
+
+== 1. Charger une baseline
+
+Le chargement demande le rôle administrateur.
+Dans _Conformité_, donnez un nom à la baseline et choisissez le fichier SCAP : un _source data stream_, par exemple `/usr/share/xml/scap/ssg/content/ssg-rl9-ds.xml` du paquet `scap-security-guide`.
+
+image::baselines.png[Une baseline chargée et ses profils]
+
+Drydock lit le fichier, liste ses profils et compte pour chacun les règles qui ont un correctif Ansible ou Bash.
+Il affiche l'empreinte SHA-256 du fichier : comparez-la à celle de votre source.
+
+[WARNING]
+====
+OpenSCAP exécute le contenu d'une baseline avec les droits `root` sur les machines évaluées.
+Ne chargez que des fichiers dont vous connaissez la provenance.
+====
+
+Une baseline chargée ne change plus.
+Pour une version plus récente, chargez le nouveau fichier sous un autre nom ; chaque rapport garde la baseline qui l'a produit.
+Une baseline utilisée par une machine, un groupe ou un rapport ne peut pas être supprimée.
+
+== 2. Affecter un profil
+
+Sur la fiche d'une machine, zone _Conformité_, choisissez le profil et validez.
+Vous pouvez aussi affecter un profil à un groupe, dans _Inventaire_ puis _Groupes_ : ses machines en héritent.
+
+Le profil propre à une machine l'emporte sur celui de ses groupes.
+Si plusieurs groupes de la machine ont un profil, Drydock retient celui du premier groupe dans l'ordre alphabétique.
+
+L'affectation et le lancement demandent le rôle opérateur.
+
+== 3. Lancer l'évaluation
+
+Cliquez sur _Évaluer maintenant_.
+L'évaluation rejoint une file d'attente ; son état s'affiche sur la fiche et dans _Conformité_.
+Une seule évaluation par machine attend ou tourne à la fois, et quatre machines au plus sont évaluées en même temps.
+
+Comptez de quinze secondes à quelques minutes selon le profil et la machine.
+Une évaluation en attente ou en cours s'annule ; si le serveur redémarre, elle reprend d'elle-même.
+
+En cas d'échec, Drydock en donne la raison : machine injoignable, clé d'hôte changée, OpenSCAP absent, script d'audit absent ou refusé par sudo.
+Aucun rapport n'est alors créé et le précédent reste le dernier connu.
+
+== 4. Lire le rapport
+
+image::report.png[Le rapport d'une machine : score, règles en échec par sévérité, détail d'une règle]
+
+Le rapport donne le score calculé par OpenSCAP, le nombre de règles conformes et en échec, puis la liste des règles.
+Les règles en échec sont affichées d'abord, les plus sévères en tête.
+Filtrez par résultat, par sévérité ou par texte.
+
+Cliquez sur une règle pour lire sa description, sa justification, et savoir si la baseline fournit un correctif.
+
+Chaque évaluation ajoute un rapport à l'historique de la machine, sans effacer les précédents.
+
+Pour remettre le rapport à un auditeur, _Télécharger le rapport PDF_.
+Le document, au format A4, est produit par le serveur dans la langue et le fuseau horaire de la page :
+
+* la machine, son système, ses groupes, le référentiel et le profil, la date de l'évaluation, la date d'édition et son auteur ;
+* le score et les comptes, les règles en échec par sévérité et l'évolution depuis le rapport précédent ;
+* les règles en échec, les plus sévères en tête, puis les dérogations avec leur justification, leur approbateur et leur échéance, puis toutes les autres règles.
+
+Chaque page rappelle l'identifiant du rapport et sa pagination.
+Chaque téléchargement est inscrit au journal d'audit.
+Par l'API : `+GET /api/v1/reports/{id}/pdf?lang=fr&tz=Europe/Paris+`.
+
+== Planifier les évaluations
+
+Sur la fiche d'une machine ou dans la liste des groupes, le champ *Évaluation planifiée* fixe la fréquence : chaque jour, chaque semaine ou tous les 30 jours.
+L'API accepte toute période de 1 à 8 760 heures (`everyHours`).
+
+* La première évaluation part dès que la périodicité est choisie, si la machine n'a jamais été évaluée.
+* Une évaluation lancée à la main repousse la suivante d'une période.
+* Une machine dont la clé d'hôte n'est pas validée n'est pas évaluée.
+* Drydock met en file 20 évaluations par minute au plus, pour étaler la charge d'un grand parc.
+* Chaque évaluation planifiée figure au journal d'audit, demandée par `drydock`.
+
+Avec une périodicité, une régression est détectée sans intervention : voir xref:guides/waivers.adoc[].
+
+== En ligne de commande
+
+[source,sh]
+----
+drydock baseline load -name rocky9-ssg ssg-rl9-ds.xml
+drydock baseline list
+drydock evaluate -wait srv-web-01
+drydock report srv-web-01
+----
+
+`evaluate` utilise le profil affecté à la machine ; `-baseline` et `-profile` en désignent un autre pour cette fois.
+Avec `-wait`, la commande attend la fin et affiche le résultat ; elle échoue si l'évaluation échoue.
+
+== Ce qui n'est pas encore pris en charge
+
+* Les fichiers d'ajustement (_tailoring_).
+* L'évaluation d'un groupe entier en une action.

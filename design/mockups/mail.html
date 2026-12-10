@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drydock — Messagerie</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body data-states="edit tested pending env">
+  <nav class="states" aria-label="États de la maquette">
+    <span class="label">Maquette</span>
+    <a href="?state=edit">Configurer</a>
+    <a href="?state=tested">Test réussi</a>
+    <a href="?state=pending">Changement à approuver</a>
+    <a href="?state=env">Défini par l'environnement</a>
+  </nav>
+
+  <header class="tb">
+    <div class="tb-top">
+      <a class="brand" href="#">▣ DRYDOCK</a>
+      <span></span>
+      <div class="tb-tools">
+        <span>Alice Martin <span class="role">Administrateur</span></span>
+        <a href="#">Accès</a>
+        <a href="#" class="on">Réglages</a>
+        <a href="#">Jetons d'API</a>
+        <button type="button" id="theme">Nuit</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="zone" aria-labelledby="mail-title">
+      <div class="zone-head">
+        <span class="zone-ref">C1</span>
+        <h1 id="mail-title" class="zone-title"><span class="term" data-tip="Le serveur par lequel Drydock envoie les alertes, les rapports et les avis de sécurité. Tout service qui accepte SMTP convient : serveur interne, Mailjet, Brevo, Amazon SES, Microsoft 365.">Messagerie</span></h1>
+        <p class="zone-sub"><a href="#">← Réglages</a></p>
+      </div>
+
+      <div class="pending" data-state="pending" role="region" aria-labelledby="pending-title">
+        <h3 id="pending-title"><span class="mark warning"></span>Changement en attente : modifier la messagerie</h3>
+        <p class="hint">Proposé par <b>Oscar Petit</b> aujourd'hui à 09:42, après un envoi de test réussi. Il prend effet dès qu'un autre administrateur l'approuve, et expire sans effet dans 24 heures.</p>
+        <div class="diff">
+          <span class="head">Réglage</span><span class="head">Actuel</span><span class="head">Proposé</span>
+          <span>Serveur</span><span class="was"><code>smtp.exemple.fr:587</code></span><span class="now"><code>in-v3.mailjet.com:587</code></span>
+          <span>Identifiant</span><span class="was"><code>drydock</code></span><span class="now"><code>3f9c…a21</code></span>
+          <span>Mot de passe</span><span class="was">enregistré</span><span class="now">remplacé</span>
+          <span>Expéditeur</span><span class="was"><code>drydock@exemple.fr</code></span><span class="now"><code>drydock@exemple.fr</code></span>
+        </div>
+        <div class="actions">
+          <button type="button" class="action primary">Approuver</button>
+          <button type="button" class="action">Refuser</button>
+          <span class="hint">L'auteur d'un changement ne peut pas l'approuver.</span>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div>
+          <span class="label"><span class="term" data-tip="D'où vient la configuration en vigueur. Les variables DRYDOCK_SMTP_* du serveur l'emportent sur la console.">Configuration</span></span>
+          <strong data-state="edit tested pending"><span class="mark good"></span>Console</strong>
+          <strong data-state="env"><span class="mark good"></span>Environnement du serveur</strong>
+          <span class="hint" data-state="edit tested pending">modifiée par Alice Martin le 2 déc.</span>
+          <span class="hint" data-state="env">variables <code>DRYDOCK_SMTP_*</code></span>
+        </div>
+        <div>
+          <span class="label"><span class="term" data-tip="Le dernier courriel envoyé par Drydock, alerte, rapport ou test.">Dernier envoi</span></span>
+          <strong><span class="mark good"></span>Réussi</strong>
+          <span class="hint">il y a 2 heures · alerte « Vulnérabilité exploitée »</span>
+        </div>
+        <div>
+          <span class="label"><span class="term" data-tip="Adresse qui reçoit les avis de sécurité : changements de l'authentification proposés ou appliqués, usage de l'accès de secours.">Avis de sécurité</span></span>
+          <strong><code>securite@exemple.fr</code></strong>
+          <span class="hint">reçoit chaque changement de l'authentification</span>
+        </div>
+      </div>
+
+      <p class="lock" data-state="env">Défini par l'environnement du serveur : modifiable seulement dans sa configuration. Retirer les variables <code>DRYDOCK_SMTP_*</code> rend la main à la console.</p>
+
+      <div class="editor" data-state="edit tested">
+        <form class="form">
+          <fieldset>
+            <legend class="label">Service</legend>
+            <div class="field"><span class="term" data-tip="Remplit le serveur, le port et le chiffrement du service choisi. Tout se modifie ensuite à la main.">Modèle</span>
+              <span class="actions"><button type="button" class="action">Mailjet</button><button type="button" class="action">Brevo</button><button type="button" class="action">Amazon SES</button><button type="button" class="action">Microsoft 365</button></span></div>
+            <label class="field"><span>Serveur</span><input value="in-v3.mailjet.com"></label>
+            <label class="field"><span>Port</span><input value="587" style="max-width: 8em"></label>
+            <label class="field"><span class="term" data-tip="STARTTLS sur le port 587, ou TLS dès la connexion sur le port 465. Un serveur qui n'offre pas le chiffrement est refusé.">Chiffrement</span><select><option>STARTTLS (587)</option><option>TLS direct (465)</option></select></label>
+            <label class="field"><span class="term" data-tip="Le certificat du serveur est toujours vérifié. Collez ici l'autorité interne qui l'a émis, si elle n'est pas connue du système.">Autorité de certification</span><span><textarea placeholder="Facultatif : certificat PEM d'une autorité interne"></textarea></span></label>
+          </fieldset>
+          <fieldset>
+            <legend class="label">Compte</legend>
+            <label class="field"><span>Identifiant</span><input value="3f9c8e…a21"></label>
+            <div class="field"><span class="term" data-tip="Chiffré comme les clés SSH, jamais réaffiché. Le remplacer n'affiche pas l'ancien.">Mot de passe</span><span class="secret"><span>•••••••••• enregistré, chiffré</span><button type="button" class="action">Remplacer</button></span></div>
+          </fieldset>
+          <fieldset>
+            <legend class="label">Adresses</legend>
+            <label class="field"><span class="term" data-tip="Adresse d'expédition. Elle doit être autorisée chez le service (domaine vérifié, SPF et DKIM).">Expéditeur</span><input value="drydock@exemple.fr"></label>
+            <label class="field"><span class="term" data-tip="Reçoit les avis de sécurité. Facultatif, mais recommandé : c'est ainsi qu'un changement fait par un administrateur seul est signalé.">Avis de sécurité</span><input value="securite@exemple.fr"></label>
+          </fieldset>
+        </form>
+
+        <aside class="panel" aria-labelledby="test-title">
+          <h3 id="test-title"><span class="term" data-tip="Un vrai courriel, avec les réglages saisis, avant de les enregistrer. Obligatoire : on n'active pas une messagerie qu'on n'a pas vue fonctionner.">Envoyer un courriel de test</span></h3>
+          <label class="field" style="grid-template-columns: 1fr"><span>Destinataire</span><input value="alice.martin@exemple.fr"></label>
+          <button type="button" class="action">Envoyer</button>
+          <ul class="checks" data-state="tested" aria-label="Résultat du test">
+            <li><span class="mark good"></span><span>Serveur joint : <code>in-v3.mailjet.com:587</code></span></li>
+            <li><span class="mark good"></span><span>Chiffrement TLS 1.3<small>Certificat vérifié.</small></span></li>
+            <li><span class="mark good"></span><span>Compte accepté</span></li>
+            <li><span class="mark good"></span><span>Courriel remis au serveur pour <code>alice.martin@exemple.fr</code></span></li>
+          </ul>
+          <ul class="checks" data-state="edit" aria-label="Résultat du test">
+            <li><span class="mark good"></span><span>Serveur joint : <code>in-v3.mailjet.com:587</code></span></li>
+            <li><span class="mark good"></span><span>Chiffrement TLS 1.3</span></li>
+            <li><span class="mark critical"></span><span>Compte refusé<small>Vérifiez l'identifiant et le mot de passe (clé d'API et clé secrète chez Mailjet).</small></span></li>
+          </ul>
+          <div class="actions">
+            <button type="button" class="action primary" data-state="tested">Proposer ces réglages</button>
+            <button type="button" class="action primary" data-state="edit" disabled>Proposer ces réglages</button>
+            <a class="action" href="?state=edit">Annuler</a>
+          </div>
+          <p class="note warn">Le changement attendra l'accord d'un second administrateur. Seul administrateur : il s'applique tout de suite, après une authentification récente.</p>
+          <p class="note">Le mot de passe n'apparaît ni dans le journal ni dans les avis.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script src="auth.js"></script>
+</body>
+</html>

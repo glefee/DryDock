@@ -1,0 +1,352 @@
+= Threat model
+
+NOTE: Fully reviewed for version 1.0, in December 2026. The page must be reviewed with every feature that touches access, secrets or command execution, and the <<controls>> table kept up to date.
+
+Drydock has SSH access to the whole fleet and can run remediations on it.
+It must therefore be at least as well protected as the machines it monitors.
+
+== What must be protected
+
+. The private SSH keys used to reach the machines.
+. The ability to launch a remediation or an update.
+. The integrity of the reports, the waivers and the audit log.
+. Information about the fleet: inventory, installed software, open CVEs.
+
+== Attackers considered
+
+Compromised fleet machine::
+It controls everything it sends back to Drydock: command output, reports, package and container names.
+It must not be able to execute code on Drydock, to trap a user of the interface, or to reach the other machines.
+
+Malicious authenticated user or stolen account::
+They must not exceed the rights of their role, read a private key, or act without leaving a trace.
+
+Network attacker::
+They can listen to or divert the traffic between Drydock and the machines, or between the browser and Drydock.
+
+Supply chain::
+Compromised dependency, tampered base image, replaced binary.
+
+== Design rules
+
+Secrets::
+* Private keys are encrypted at rest (AES-256-GCM, each secret bound to its record); the encryption key is not stored in the database and can be changed without downtime, see xref:operations/secret-key.adoc[].
+* No API route returns a private key.
+* The key of the SSH certificate authority is as sensitive as the SSH keys: encrypted the same way, covered by the master key change, never returned.
+* API tokens are stored hashed, have a limited scope and an expiry date.
+
+Local accounts (see xref:security/authentication.adoc[])::
+* Passwords hashed with Argon2id, checked against a list of breached passwords; a TOTP second factor required, each code accepted once, its secret sealed.
+* Per-account lock after 5 failures and a limit of attempts per address; the same answer for an unknown account, a wrong password or a locked account.
+* No password is ever sent: a one-time 24-hour link, stored hashed, carried in the fragment of the address.
+* A change of the authentication is approved by a second administrator as soon as there are two, and never leaves no administrator. See xref:dev:adr/0022-local-accounts.adoc[].
+
+SSH connections (see xref:guides/register-machine.adoc[])::
+* The host key is verified on every connection. The first fingerprint is validated explicitly; any change blocks the connection and raises an alert.
+* The remote account only has the rights described in xref:security/sudo.adoc[].
+* An SSH certificate signed by Drydock is valid for five minutes, for the account of the machine only, never `root`, with no terminal and no forwarding except through a jump host.
+
+Data coming from the machines::
+* Remote commands are fixed templates. No data coming from a machine or from a user is interpolated into a shell.
+* XML reports are read without resolving external entities, with size limits.
+* Drydock produces its own display from the results; it does not embed HTML generated on a machine.
+* The software listing of a machine is read line by line, every field bounded and cleaned; a truncated listing is refused rather than taken for a machine emptied of its packages.
+* The content of a container image is hostile: the audit script runs nothing in it and only reads files that really lie inside the image, so that a link cannot make it read a file of the machine. What a machine says about the content of an image is never shared with another machine.
+* An evaluation uses the copy of the baseline Drydock holds, never the one on the machine. See xref:guides/evaluate.adoc[].
+
+Remediations::
+* A playbook is frozen when prepared and identified by its fingerprint; the fingerprint is required when a run is requested, checked by the server before sending, then by the machine.
+* The playbook only holds fixes of the baseline, loaded by an administrator, and local fixes written by an administrator and approved by another: an operator chooses rules and writes no code.
+* The output of Ansible comes from a machine: it is bounded, cleaned and shown as text.
+* The snapshot before an application goes through a script on the hypervisor that can only create, and only for the domains a file on the host lists: Drydock can neither roll back nor delete, and does not touch the other virtual machines.
+* An update only names packages collected on the machine, checked again before they enter the playbook, and only raises the version of installed packages.
+* A machine of a group with maintenance windows is only changed during one of them, checked again when the job runs; a batch is applied on a single machine first and stops at the first failure.
+* The server runs neither Ansible nor Python. See xref:dev:adr/0015-remediation-on-the-machine.adoc[].
+
+Vulnerability feeds::
+* Feeds are read at five addresses set by the configuration, over HTTPS; a redirection is only followed to HTTPS.
+* A feed is data from the network: size bounded when read, archive bounded in entries and in uncompressed size, every text cleaned, every identifier and every version checked.
+* A feed that fails replaces nothing: what was known stays.
+* Records of the CVE List are only asked for CVEs of the fleet, with a checked identifier; a record is bounded to 4 MiB, its texts stripped of control and direction characters, its references limited in number and reduced to `http` and `https` links without credentials. The interface shows them as text and opens them without passing the address of the page (`noreferrer`).
+* The page of a CVE may trigger the reading of its record when it is missing: a single request, bounded to a few seconds, for a CVE already present in the fleet; a CVE unknown to the list is not asked again before a month.
+* A forged feed could hide a vulnerability or invent one; it cannot make anything run, on the server or on the machines.
+
+Alerts (see xref:guides/alerts.adoc[])::
+* The other outbound connections go to the configured mail server and to the webhooks an administrator registered: nothing else.
+* Mail goes over STARTTLS or TLS; cleartext is accepted only towards the loopback interface. Headers are encoded: a machine or rule name cannot inject a line into them.
+* The mail server set from the console changes under four eyes, like the authentication, and only after a successful test of the same settings. Its password is encrypted and never shown again; its certificate is always verified, with an internal authority pasted into the page if need be. The `DRYDOCK_SMTP_*` variables win and lock the page.
+* Every change of the authentication or of the mail server is reported to the security notices address, both the old and the new one when it changes.
+* A webhook is over HTTPS, without credentials in the address. It only reaches public addresses, unless an administrator's setting, written to the audit log, says otherwise; link-local addresses, including the cloud metadata one, and multicast are always refused. The check applies to the resolved address, when connecting; no redirection is followed.
+* Each webhook message is signed by HMAC-SHA256 with a secret of its own channel, shown once and encrypted at rest.
+* A message only holds vulnerability identifiers, machine and package names, scores: no command output, no secret.
+
+PDF reports::
+* The document is written by the server with a Go library that needs nothing from the system; texts from a baseline or a machine are stripped of control characters and encoded as glyphs, never interpreted.
+* Each export is written to the audit log.
+
+Baselines::
+* The content of a baseline is run by OpenSCAP as `root` on the machines: only an administrator loads one, and the audit log keeps its digest.
+
+Authorisation::
+* OpenID Connect with PKCE, carried out by the server: the browser holds no token. See xref:security/access.adoc[].
+* All access is denied by default, then opened per role. An API operation without an access rule is refused.
+* A state-changing request must come from Drydock's own pages.
+* Applying a remediation takes a session authenticated less than 15 minutes ago, checked against the date signed by the identity provider; an API token cannot. Optionally, a second person. See xref:guides/remediate.adoc[].
+* A waiver takes two people: its author cannot approve it. See xref:guides/waivers.adoc[].
+* The audit log is append-only and hash-chained. See xref:security/audit-log.adoc[].
+* Dashboards run no query typed by a user: each card picks from a catalogue of fixed, read-only, bounded queries. A private dashboard is invisible to others. See xref:dev:adr/0021-dashboards.adoc[].
+
+Build::
+* Few dependencies, pinned and analysed in continuous integration.
+* Signed binaries, SBOM published with each release.
+* Unprivileged execution, in a minimal image: user 65532, read-only file system, no capability, `/tmp` in memory. The server refuses to start when its temporary directory is not writable.
+
+[[controls]]
+== Controls and tests
+
+Each rule above is held by a control in the code and verified by an automated test, run by `make check`, `make test-db` or `make e2e`.
+Go tests are named, end-to-end tests are given by their file.
+
+[cols="3,3,4"]
+|===
+|Rule |Control |Test
+
+3+h|Secrets
+|Private keys encrypted, bound to their record; master key can be changed
+|`internal/secretbox`, `drydock rekey`
+|`TestOpenRejects`, `TestKeyRotation`, `TestRekeySealsEverySecretWithTheNewKey`, `TestLoadRejectsAWeakSecretKey`
+
+|No route returns a private key
+|`identityView`
+|`TestIdentityKeepsItsPrivateKeySecret`, `e2e/inventory.spec.ts`
+
+|API tokens hashed, with limited scope and lifetime
+|`CreateAPIToken`, `TokenPrincipal`
+|`TestAPITokenIsStoredHashed`, `TestTokenCannotExceedItsCreator`, `TestExpiredAPITokenIsRefused`
+
+3+h|SSH connections
+|Host key checked on every connection, a change blocks
+|`sshprobe.dial`, `TrustHostKey`
+|`TestProbeStopsAtAnUnverifiedHostKey`, `TestProbeRefusesAChangedHostKey`, `TestEvaluationNeedsATrustedHostKey`, `e2e/inventory.spec.ts`
+
+|Remote account limited to the documented sudo rights, never `root`
+|Machine validation, sudo profile detection
+|`TestProbeCollectsFactsAndSudoProfile`, `TestRemediationNeedsTheSudoProfile`, `e2e/inventory.spec.ts`
+
+3+h|Data coming from machines
+|Fixed remote commands, checked arguments
+|Constants of `internal/sshprobe`, `scap.ValidID`
+|`TestEvaluationDistrustsWhatTheMachineAnswers`, `TestRemediationDistrustsWhatTheMachinePrints`, `TestSnapshotIsTakenBeforeARemediationIsApplied`
+
+|XML without external entities, bounded sizes
+|`scap.newDecoder`
+|`TestParseBenchmarkRefusesWhatItCannotUse`, `TestTextIsBounded`
+
+|No HTML coming from a machine
+|Vue text rendering, content security policy
+|`TestUIContentSecurityPolicy`, `e2e/shell.spec.ts`
+
+|Software listing bounded; a truncated listing is refused
+|`software.Parse`
+|`TestParseRefusesWhatIsNotAWholeListing`, `TestSoftwareDistrustsTheListing`
+
+|Hostile image content: no link makes the script read a file of the machine
+|`inside` in `deploy/machine/audit`
+|`TestAuditReadsOnlyFilesInsideTheImage`
+
+|Evaluation with the copy of the baseline Drydock holds
+|`runner.evaluate`
+|`TestExecEvaluatesThroughTheAuditWrapper`, `TestEvaluationProducesAReport`
+
+3+h|Remediations
+|Frozen playbook, fingerprint required and checked
+|`prepare`, `run`, `runner.play`
+|`TestRemediationRunsThePlaybookThatWasShown`
+
+|Baseline fixes or local fixes reviewed by a second administrator
+|`buildPlaybook`, `ApproveLocalFix`
+|`TestPlaybookKeepsTheFixesAsWritten`, `TestLocalFixNeedsAReviewByASecondAdministrator`, `e2e/reports.spec.ts`
+
+|Ansible output bounded and cleaned
+|`splitOutput`, `cleanText`
+|`TestRemediationDistrustsWhatTheMachinePrints`
+
+|Snapshot: create only, listed domains only
+|`deploy/machine/snapshot`
+|`TestSnapshotRefusesEverythingWithoutItsList`, `TestSnapshotActsOnListedDomainsOnly`, `TestNoSnapshotNoChange`
+
+|Updates limited to collected packages, upgrades only
+|`buildUpdate`
+|`TestBuildUpdate`, `TestUpdateRunsLikeARemediationAndCollectsAfterwards`
+
+|Maintenance windows checked again, progressive batch
+|`internal/maintenance`, store batches
+|`TestMaintenanceWindowsGuardTheApplications`, `TestBatchIsAppliedProgressivelyAndWindowsHold`, `e2e/windows.spec.ts`
+
+3+h|Vulnerability feeds
+|Redirections to HTTPS only
+|`NewFeeds`
+|`TestFeedsFollowRedirectionsToHTTPSOnly`
+
+|Bounded feeds, cleaned texts, checked identifiers
+|`vulnfeed.ReadOSV`, `ReadKEV`, `ReadEPSS`, `ReadEOL`
+|`TestReadOSVRefusesWhatIsNotAFeed`, `TestReadKEVAndEPSS`, `TestReadEOL`
+
+|A failed feed replaces nothing
+|`Feeds.Sync`
+|`TestFeedFailureKeepsWhatWasKnown`
+
+|CVE records bounded, cleaned, safe links
+|`vulnfeed.ReadCVERecord`
+|`TestReadCVERecordRefuses`, `TestReadCVERecordCleans`, `e2e/vulnerabilities.spec.ts`
+
+3+h|Alerts
+|Mail encrypted outside loopback, encoded headers
+|`notify.NewMailer`, `notify.Message`
+|`TestMailRefusesCleartextAcrossANetwork`, `TestMail`
+
+|Webhooks: HTTPS, public addresses, no redirection
+|`notify.CheckURL`, `WebhookClient`
+|`TestWebhookPrivateNetworks`, `TestWebhookNeverFollowsARedirect`, `TestWebhookPrivateNetworksSetting`
+
+|HMAC-SHA256 signature
+|`notify.Sign`
+|`TestSignIsHMACSHA256` (RFC 4231 vector), `TestWebhook`
+
+3+h|PDF reports
+|Control characters removed
+|`pdfreport.clean`
+|`TestCleanDropsControlCharacters`, `TestRender`
+
+|Export recorded in the audit log
+|`GetReportPdf`
+|`TestEvaluationProducesAReport`
+
+3+h|Baselines
+|Loading reserved to administrators, digest in the audit log
+|`CreateBaseline`
+|`TestBaselineLoading`
+
+3+h|Authorisation
+|OpenID Connect with PKCE, no token in the browser
+|`internal/auth`
+|`TestLoginRoundTrip`, `TestLoginRejections`, `TestSessionCookieIsHardened`
+
+|Deny by default, an access rule for every operation
+|`authorize`, generated policies
+|`TestEveryOperationHasAnAccessRule`, `TestUnknownOperationIsRefused`, `TestRolesAreEnforced`
+
+|State-changing requests: from Drydock pages only
+|`sameOrigin`
+|`TestCrossSiteRequestsAreRefused`, `e2e/auth.spec.ts`
+
+|Applying a remediation: recent session, never a token
+|`ApplyRemediation`, `auth.Recent`
+|`TestRemediationRunsThePlaybookThatWasShown`, `TestFreshLoginAsksTheProviderAgain`, `TestRemediationBySecondPerson`
+
+|Two-person waivers
+|`ApproveWaiver`
+|`TestWaiverRules`, `TestWaiverNeedsAJustificationAnExpiryAndASecondPerson`, `e2e/waivers.spec.ts`
+
+|Append-only, chained audit log
+|`appendAudit`, database trigger
+|`TestAuditLogIsAppendOnly`, `TestAuditChain`, `TestAuditVerificationDetectsTampering`
+
+3+h|Build
+|Dependencies analysed
+|`make vuln`, `npm audit`, `golangci-lint` (gosec)
+|Continuous integration, `make check`
+
+|Unprivileged image without known vulnerability
+|`Dockerfile`, `deploy/compose.yaml`
+|`make image-scan` (user 65532, trivy), `TestWritableTempDir`
+
+|Signed releases, SBOM
+|`make release-sign`, `make image-sign`
+|`cosign verify-blob` check in xref:operations/install.adoc[]
+
+3+h|Dashboards
+|No free-form query: fixed catalogue, bounded requests
+|`dashboard.Validate`, `ValidateCards`, `RunDashboardQueries`
+|`TestRefusesWhatTheCatalogueDoesNotOffer`, `TestDashboardRefusesWhatTheCatalogueDoesNotOffer`, `TestCards`
+
+|Private dashboard invisible to others, shared one read only, changes logged
+|`store.ownership`
+|`TestDashboardOwnership`, `TestDashboardsArePrivateOrShared`, `e2e/dashboard.spec.ts`
+
+3+h|Local accounts
+|Argon2id password, list of breached passwords, TOTP code accepted once
+|`auth.CheckPassword`, `auth.VerifyPassword`, `auth.VerifyTOTP`, `CompleteLocalLogin`
+|`TestCheckPassword`, `TestTOTPMatchesRFC6238`, `TestTOTPIsAcceptedOnce`, `TestLocalLoginTakesAPasswordThenACodeUsedOnce`
+
+|Lock after failures, the same answer whatever the account
+|`RecordFailedLogin`, `authn.password`
+|`TestFailedLoginsCloseTheAccountForLongerEachTime`, `TestLocalAccountsFromRecoveryToFourEyes`
+
+|One-time enrolment link, sessions ended on reset
+|`FinishEnrollment`, `applyAuthChange`
+|`TestEnrollmentLinkOffersOneFactorAndServesOnce`, `TestResetEndsAccessAndIssuesANewLink`
+
+|Four eyes and no lock-out
+|`ProposeAuthChange`, `DecideAuthChange`, `applyAuthChange`
+|`TestAuthChangesNeedASecondAdministratorAndKeepOne`, `e2e/local-accounts.spec.ts`
+
+3+h|Mail
+|Settings refused without a successful test, one test for one save
+|`mailProofs`, `SetMail`
+|`TestAMailTestProvesOneSaveOfTheSameSettings`, `TestMailServerIsTestedThenSavedAndAnnouncesChanges`
+
+|Checked settings, no injection into the SMTP dialogue
+|`mailRequest`, `notify.NewMailerFor`
+|`TestMailRequestRefusesWhatCannotBeUsed`
+
+|Encrypted password, kept without being sent back, covered by the key change
+|`applyMail`, `Rekey`
+|`TestMailServerChangesKeepOrReplaceThePassword`
+
+|Four eyes and security notices
+|`changeAuthentication`, `securityNotice`
+|`e2e/mail.spec.ts`
+3+h|LDAP directory
+|LDAPS or StartTLS required, certificate verified, anonymous bind refused
+|`directory.Config.Authenticate`
+|`TestStartTLSIsRequired`, `TestAuthenticateRefusesAtTheRightStage`
+
+|User name escaped in the filter, a single person kept
+|`directory.Config.Authenticate`
+|`TestAuthenticateRefusesAtTheRightStage` (filter injection)
+
+|Drydock second factor, enrolment link and directory password, no password kept
+|`authn.password`, `authn.enrollFinish`, `FinishEnrollment`
+|`TestDirectoryPeopleSignInWithTheirPasswordAndADrydockFactor`, `e2e/ldap.spec.ts`
+
+|Role read at each sign-in, sessions closed on the loss of the role and on a change of the settings
+|`SyncDirectoryAccount`, `applyLDAP`
+|`TestDirectoryAccountsFollowTheDirectoryAndItsSetting`
+
+3+h|Security keys
+|Second factor only, after the password; single-use challenge, bound to the public address, valid 5 minutes
+|`keySignIn`, `newRelyingParty`, `TakeCeremony`
+|`TestSecurityKeysAreASecondFactorBesideTOTP` (replayed, forged answer)
+
+|Counter that does not move refused, key added after a recent sign-in, with audit and email
+|`keySignIn`, `keyAccount`, `personalNotice`
+|`TestSecurityKeysAreASecondFactorBesideTOTP`, `e2e/keys.spec.ts`
+
+|Keys erased by a reset, use counted as a sign-in
+|`CompleteLocalLogin`, `applyAuthChange`
+|`TestSecurityKeysSignInAndGoWithAReset`
+
+3+h|Sessions
+|Bounded session lifetimes (1 to 12 h, 5 to 120 min), open sessions shortened
+|`applySessionPolicy`, constraints of `session_policy`
+|`TestSessionPolicyBoundsSessionsAndShortensOpenOnes`, `TestSessionPolicyIsBoundedAndAppliesToEverySession`, `e2e/sessions.spec.ts`
+|===
+
+=== Points without an automated test
+
+* The actual sudo rights on the machines: the machine administrator sets them, see xref:security/sudo.adoc[].
+* No Ansible or Python on the server: it follows from the `scratch` image, without a dedicated test.
+* On-demand CVE record reading (delay, fleet CVEs only) and the bounds of feed archives (number of entries, uncompressed size): enforced in the code, without a dedicated test.
+* The signature of published releases can only be checked at the first release published on GitHub.
+

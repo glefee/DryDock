@@ -1,0 +1,33 @@
+.Using Drydock
+* xref:index.adoc[Overview]
+* How-to guides
+** xref:guides/dashboard.adoc[Read the dashboard and build your own]
+** xref:guides/register-machine.adoc[Registering a machine]
+** xref:guides/inventory-sources.adoc[Feeding the inventory from a source]
+** xref:guides/evaluate.adoc[Evaluate a machine]
+** xref:guides/waivers.adoc[Waive a rule and follow drift]
+** xref:guides/remediate.adoc[Fix a failed rule]
+** xref:guides/software.adoc[Know which software runs, and where]
+** xref:guides/vulnerabilities.adoc[Know which vulnerabilities come first]
+** xref:guides/lifecycle.adoc[Know what to reboot and what is no longer maintained]
+** xref:guides/alerts.adoc[Be notified without opening the console]
+** xref:guides/network-scan.adoc[Find machines with a network scan]
+** xref:guides/cli.adoc[Using the command line]
+* Install and operate
+** xref:operations/install.adoc[Install Drydock]
+** xref:operations/operate.adoc[Operate Drydock day to day]
+** xref:operations/backup.adoc[Back up and restore]
+** xref:operations/upgrade.adoc[Upgrade]
+** xref:operations/secret-key.adoc[Change the master key]
+** xref:operations/self-audit.adoc[Audit Drydock with Drydock]
+* Explanation
+** xref:remediation.adoc[OpenSCAP remediation]
+** xref:security/threat-model.adoc[Threat model]
+** xref:security/audit-log.adoc[Audit log]
+* Reference
+** xref:security/access.adoc[Sign-in, roles and tokens]
+** xref:security/authentication.adoc[Set up authentication]
+** xref:security/mail.adoc[Set up mail]
+** xref:security/sudo.adoc[SSH access and sudo]
+** xref:reference/api.adoc[API]
+** xref:reference/cli.adoc[Command line]

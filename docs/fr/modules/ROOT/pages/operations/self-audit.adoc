@@ -1,0 +1,50 @@
+= Auditer Drydock avec Drydock
+
+Drydock surveille le parc ; il doit montrer lui-même ce qu'il exige des autres.
+Cette page dit comment évaluer la machine qui l'héberge et contrôler son image, et donne le résultat de la revue de la version 1.0.
+
+== Évaluer la machine hôte
+
+La machine qui héberge Drydock s'enregistre comme toute autre machine :
+
+. Installer le profil d'audit sur l'hôte, voir xref:security/sudo.adoc[].
+. L'enregistrer dans l'inventaire, valider sa clé d'hôte, lui affecter un profil, voir xref:guides/register-machine.adoc[] et xref:guides/evaluate.adoc[].
+. Lancer l'évaluation, puis le relevé des logiciels : la page _Vulnérabilités_ montre alors les CVE de l'hôte et des images de conteneur qu'il porte, la page _Cycle de vie_ leur fin de support.
+
+Depuis le conteneur, l'hôte se joint par son adresse sur le réseau, pas par `localhost`.
+
+== Contrôler l'image de Drydock
+
+L'image ne contient que le binaire de Drydock et les autorités de certification : pas de shell, pas de gestionnaire de paquets.
+Ses vulnérabilités sont donc celles du code Go et de ses dépendances :
+
+[source,sh]
+----
+make image image-scan
+----
+
+`make image-scan` vérifie que l'image tourne sous l'utilisateur 65532, puis la passe à `trivy` ; il échoue sur toute vulnérabilité haute ou critique qui a un correctif.
+`make vuln` lance `govulncheck` sur le code, en intégration continue.
+Le SBOM CycloneDX publié avec chaque version liste les mêmes composants, voir xref:operations/install.adoc[].
+
+== Résultat de la revue 1.0
+
+Installation de test : Rocky Linux 9.8 installé par défaut, Drydock et PostgreSQL sous Podman, nginx en frontal, profil ANSSI BP-028 renforcé du SCAP Security Guide.
+
+Image de Drydock::
+Aucune vulnérabilité connue (`trivy`, `govulncheck`). Une vulnérabilité haute de `go-jose`, que `govulncheck` ne signalait pas, a été corrigée pendant la revue.
+
+Hôte::
+Score de 61 % : 114 règles conformes, 167 en échec, sur un système installé par défaut et non durci.
+Le relevé montre une CVE activement exploitée du noyau, corrigée par une mise à jour en attente, et un redémarrage requis.
+Ces résultats concernent l'hôte et non Drydock : ils se traitent comme sur toute machine du parc.
+
+Défauts de Drydock trouvés par la revue::
+* Le conteneur en lecture seule n'avait pas de répertoire temporaire inscriptible : tous les flux de vulnérabilités échouaient sans rien dire. Corrigé ; Drydock refuse désormais de démarrer dans ce cas.
+* Le contrôle de santé de l'image lançait une commande qui échouait toujours. Corrigé (`drydock health`).
+* Derrière un mandataire inverse, le journal d'audit enregistrait l'adresse du mandataire. Corrigé (`DRYDOCK_TRUSTED_PROXIES`).
+
+Règles du profil qui touchent la règle sudo de Drydock::
+* `sudoers_explicit_command_args` échouait : le script d'audit était autorisé sans liste explicite d'arguments. Corrigé : chaque commande est désormais autorisée avec ses arguments, voir xref:security/sudo.adoc[].
+* `sudoers_no_root_target` échoue par construction : les scripts doivent tourner en `root`. L'écart est expliqué dans la même page.
+* `sudo_add_requiretty`, `sudo_add_use_pty` et `sudo_add_noexec` portent sur les réglages globaux de sudo, absents d'une installation par défaut. Les règles de Drydock fonctionnent quand ils sont activés : `make sudoers-test` le vérifie.

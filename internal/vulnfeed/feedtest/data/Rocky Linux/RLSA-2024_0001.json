@@ -1,0 +1,32 @@
+{
+ "schema_version": "1.7.3",
+ "id": "RLSA-2024:0001",
+ "published": "2026-10-01T08:00:00Z",
+ "modified": "2026-10-02T08:00:00Z",
+ "upstream": [
+  "CVE-2024-0009"
+ ],
+ "summary": "Important: retracted update",
+ "withdrawn": "2024-06-01T00:00:00Z",
+ "affected": [
+  {
+   "package": {
+    "name": "bash",
+    "ecosystem": "Rocky Linux:9"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "9.9-1.el9"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

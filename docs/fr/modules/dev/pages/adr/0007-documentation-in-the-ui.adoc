@@ -1,0 +1,23 @@
+= ADR 7 — La documentation est publiée dans l'interface
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+Une documentation hébergée ailleurs décrit rarement la version installée, demande un accès réseau que les sites sensibles n'ont pas, et rompt l'expérience par un changement d'apparence.
+
+== Décision
+
+* Le site Antora est construit avec un thème propre à Drydock, qui reprend l'identité visuelle de l'interface : mêmes jetons de couleur, de typographie et d'espacement, mêmes thèmes clair et sombre, même barre de navigation.
+* Le site est embarqué dans le binaire et servi par Drydock lui-même, sous `/docs`, derrière la même authentification.
+* Chaque écran de l'interface renvoie vers la page de documentation qui le concerne.
+
+== Conséquences
+
+* La documentation consultée est toujours celle de la version installée, y compris sans accès à Internet.
+* Les jetons de style ont une source unique, partagée entre l'interface et le thème Antora ; un changement d'identité se fait à un seul endroit.
+* Un thème Antora est à écrire et à maintenir ; le thème par défaut n'est utilisé qu'en attendant.
+* La construction du binaire dépend de celle de la documentation.
+* Les liens de l'interface vers la documentation sont vérifiés par les tests Playwright.

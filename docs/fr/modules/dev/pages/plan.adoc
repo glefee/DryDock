@@ -1,0 +1,311 @@
+= Plan de développement
+
+Le développement avance par itérations courtes.
+Chaque itération livre un incrément utilisable et se termine par un point d'équipe où les fonctionnalités sont vérifiées ensemble.
+
+== Règles de travail
+
+=== Déroulement d'une itération
+
+. *Cadrage* : relecture des récits de l'itération, ajustement du périmètre, décisions ouvertes tranchées.
+. *Développement* : un récit à la fois, avec ses tests.
+. *Point d'équipe* : démonstration sur l'environnement de test, vérification de chaque récit avec la liste « À vérifier ensemble », puis décision : accepté, à reprendre, ou reporté.
+. *Rétrospective courte* : ce qu'on garde, ce qu'on change pour l'itération suivante.
+
+Une itération n'est close que lorsque le point d'équipe l'a acceptée.
+
+=== Définition de « terminé »
+
+Un récit est terminé lorsque :
+
+* le code respecte les xref:conventions.adoc[conventions de développement] et `make check` passe ;
+* le code est couvert par des *tests unitaires* (`go test`), y compris les cas d'erreur et les entrées hostiles ;
+* tout écran ajouté ou modifié est couvert par un *test Playwright* qui rejoue le parcours utilisateur ;
+* l'API est décrite dans `api/openapi.yaml` et la commande correspondante existe dans la CLI ;
+* les contrôles de sécurité passent : analyse statique, `govulncheck`, vérification des droits par rôle, entrée au journal d'audit pour toute action ;
+* les textes de l'interface sont dans les catalogues français et anglais, et les tests Playwright passent dans les deux langues ;
+* la documentation Antora est à jour en français et en anglais, modèle de menaces compris si le récit touche aux accès, aux secrets ou à l'exécution de commandes ;
+* l'intégration continue est verte.
+
+=== Environnement de test
+
+* *Machines cibles* : conteneurs avec `sshd` et les deux profils sudo, sur au moins une distribution de la famille RHEL et une de la famille Debian.
+* *OpenID* : un fournisseur de test local, pour jouer les parcours de connexion dans Playwright.
+* *Flux externes* (CVE, EPSS, KEV, fins de vie) : copies figées dans le dépôt de test, pour des résultats reproductibles sans accès réseau.
+
+== Itérations
+
+=== Itération 0 — Fondations
+
+Objectif:: Une chaîne complète, du code au test d'interface, sur une application vide.
+
+Récits::
+* Squelette Go, serveur HTTP, `/healthz`. _(fait)_
+* Documentation Antora, modèle de menaces et doc sudo en brouillon. _(fait)_
+* Conventions de développement, linters, hooks git, décisions d'architecture. _(fait)_
+* Diagrammes Mermaid rendus par un serveur Kroki local, construction stricte de la documentation. _(fait)_
+* PostgreSQL et migrations versionnées. _(fait)_
+* Génération du serveur, du client CLI et du client web à partir de la spécification OpenAPI. _(fait)_
+* Direction visuelle de l'interface, sur maquettes, selon xref:interface.adoc[]. _(fait)_
+* Coquille de l'interface web en Vue 3 et TypeScript, embarquée dans le binaire, avec politique de sécurité du contenu stricte. Voir xref:adr/0011-web-interface.adoc[]. _(fait)_
+* Socle multilingue et multirégion : catalogues français et anglais, formats régionaux, choix de la langue. Voir xref:adr/0008-internationalization.adoc[]. _(fait)_
+* Thème Antora aux couleurs de l'interface, documentation embarquée et servie sous `/docs`. Voir xref:adr/0007-documentation-in-the-ui.adoc[]. _(fait)_
+* Banc Playwright piloté contre le vrai serveur. _(fait)_
+* Image de conteneur Docker et fichier compose. _(fait)_
+* Environnement de test décrit ci-dessus : machines cibles et fournisseur OpenID.
+* Références de l'API et de la ligne de commande générées dans la documentation. Voir xref:documentation.adoc[]. _(fait)_
+* Contrôle de la rédaction avec Vale.
+* Intégration continue : format, linters, tests, `govulncheck`, Playwright, construction de la doc. Flux GitHub Actions écrit, à valider lorsque le dépôt sera hébergé.
+
+Décisions à prendre au cadrage::
+* Chemin du module Go, lorsque l'hébergement du dépôt sera arrêté. Le dépôt est local pour l'instant.
+
+À vérifier ensemble::
+* Un dépôt cloné se construit et se teste en une commande.
+* Un test Playwright ouvre l'interface et lit la version renvoyée par l'API.
+* Les maquettes des tableaux de bord sont validées, dans les deux thèmes.
+* La documentation s'ouvre depuis l'interface, avec la même apparence.
+* L'interface et la documentation basculent du français à l'anglais ; dates et nombres suivent la région choisie.
+
+=== Itération 1 — Authentification et droits
+
+Objectif:: Personne n'entre sans identité, et chaque action est attribuée. Voir xref:adr/0012-authentication.adoc[].
+
+Récits::
+* Connexion OpenID Connect (PKCE), session, déconnexion. _(fait)_
+* Rôles associés aux groupes OpenID : lecture, opérateur, administrateur. Refus par défaut. _(fait)_
+* Jetons d'API à portée limitée et à expiration, pour la CLI et l'automatisation. _(fait)_
+* Journal d'audit en ajout seul, chaîné par hachage, consultable. _(fait)_
+* `drydock login` et configuration de la CLI. _(fait)_
+* Coupure immédiate et blocage de l'accès d'une personne par un administrateur. _(fait)_
+* Action et entrée d'audit dans la même transaction. _(fait)_
+* Royaume Keycloak de test, avec un compte par rôle. _(fait)_
+
+À vérifier ensemble::
+* Connexion et déconnexion dans l'interface.
+* Un lecteur ne peut ni voir ni appeler une action d'opérateur, par l'interface comme par l'API.
+* Un jeton révoqué est refusé immédiatement.
+* Chaque action de la démonstration apparaît dans le journal.
+
+=== Itération 2 — Inventaire et accès SSH
+
+Objectif:: Enregistrer une machine et prouver que Drydock sait la joindre. Voir xref:adr/0013-machine-access.adoc[] et xref:ROOT:guides/register-machine.adoc[].
+
+Récits::
+* Machines : création, modification, archivage. _(fait)_
+* Groupes et tags, filtres et recherche. _(fait)_
+* Identités SSH : clés chiffrées au repos, jamais restituées par l'API. _(fait)_
+* Validation de la clé d'hôte à la première connexion, alerte en cas de changement. _(fait)_
+* Test de connexion et détection du profil sudo disponible (audit, remédiation). _(fait)_
+* Collecte des faits de base : distribution, version, noyau, architecture. _(fait)_
+
+À vérifier ensemble::
+* Ajout d'une machine, validation de son empreinte, test de connexion réussi.
+* Une clé d'hôte modifiée bloque la connexion.
+* Aucune réponse de l'API ne contient de clé privée.
+
+=== Itération 3 — Sources d'inventaire
+
+Objectif:: Alimenter l'inventaire depuis les référentiels existants, sans ressaisie. Voir xref:adr/0009-inventory-sources.adoc[] et xref:ROOT:guides/inventory-sources.adoc[].
+
+Récits::
+* Notion de source d'inventaire : type, configuration, secret d'accès, fréquence de synchronisation, correspondance des groupes et étiquettes. _(fait, correspondance fixe par type)_
+* Source inventaire Ansible : fichier chargé à la main ou lu dans un dépôt git. _(fait)_
+* Source NetBox. _(fait)_
+* Source OpenNebula. _(fait)_
+* Source FreeIPA. _(fait)_
+* Scan d'un plan IP : machines trouvées proposées à l'enregistrement, jamais ajoutées d'office. _(fait, voir xref:ROOT:guides/network-scan.adoc[])_
+* Rapprochement entre sources et avec l'existant : pas de doublon, conflits signalés. _(fait)_
+* Machine disparue de sa source : signalée, puis archivée après un délai, historique conservé. _(fait)_
+
+À vérifier ensemble::
+* Un inventaire Ansible lu dans un dépôt git crée les machines et leurs groupes ; une modification du dépôt est répercutée à la synchronisation suivante.
+* Une synchronisation relancée deux fois ne crée aucun doublon.
+* Une machine retirée de la source est signalée, pas supprimée.
+* Un scan retrouve les machines de test et ignore celles déjà enregistrées.
+
+=== Itération 4 — Évaluation OpenSCAP
+
+Objectif:: Lancer une évaluation et lire un rapport propre, avec son historique.
+
+Récits::
+* Gestion des baselines : chargement d'un fichier XML SCAP et, au besoin, d'un fichier d'ajustement ; validation, versionnement, choix du profil (ANSSI BP-028 par niveau, entre autres). Voir xref:ROOT:remediation.adoc[]. _(fait, sans fichier d'ajustement ; voir xref:adr/0014-evaluation.adoc[] et xref:ROOT:guides/evaluate.adoc[])_
+* Affectation d'une baseline à une machine ou à un groupe. _(fait)_
+* File de tâches : lancement, suivi, annulation, reprise après redémarrage du serveur. _(fait)_
+* Lecture sécurisée des résultats et affichage par Drydock : score, règles par sévérité et par état, détail d'une règle. _(fait)_
+* Historique des rapports par machine. _(fait)_
+
+À vérifier ensemble::
+* Évaluation BP-028 lancée depuis l'interface et depuis la CLI.
+* Le rapport s'affiche, se filtre, et le détail d'une règle est lisible.
+* Deux évaluations successives apparaissent dans l'historique.
+
+=== Itération 5 — Dérogations et dérive
+
+Objectif:: Des rapports qui reflètent la réalité du parc et qui signalent les régressions.
+
+Récits::
+* Dérogation sur une règle, pour une machine ou un groupe. La justification et la date d'expiration sont obligatoires ; l'auteur et le valideur sont enregistrés. _(fait, voir xref:ROOT:guides/waivers.adoc[] ; le valideur est un administrateur autre que l'auteur, l'échéance est à un an au plus)_
+* Ajustement des valeurs d'une baseline (tailoring).
+* Score dans le temps, par machine et par groupe. _(fait à l'itération 11 : courbe du parc ou d'un groupe et score par groupe dans le tableau de bord ; voir xref:ROOT:guides/dashboard.adoc[])_
+* Comparaison de deux rapports. _(partiel : chaque rapport est comparé au précédent)_
+* Évaluations planifiées. _(fait, périodicité portée par le profil affecté)_
+* Alerte lorsqu'une règle conforme ne l'est plus, ou lorsqu'une dérogation expire. _(partiel : régression signalée dans le rapport et au journal d'audit ; l'alerte par courriel vient avec les notifications)_
+
+À vérifier ensemble::
+* Une dérogation sans justification ou sans échéance est refusée, par l'interface comme par l'API.
+* Une règle dérogée sort du score et reste visible comme dérogée, avec sa justification.
+* Une dérogation expirée réapparaît en échec.
+* Une régression provoquée sur une machine de test est détectée.
+
+=== Itération 6 — Remédiation
+
+Objectif:: Corriger à distance en voyant exactement ce qui sera exécuté.
+
+Récits::
+* Affichage du code Ansible de remédiation de chaque règle, variables résolues. Voir xref:ROOT:remediation.adoc[]. _(fait, voir xref:ROOT:guides/remediate.adoc[])_
+* Application : une règle sur une machine, une règle sur un groupe, toutes les règles en échec d'une machine. _(fait ; pour un groupe, un playbook par machine)_
+* Écran de confirmation : code, machines visées, dérogations applicables. _(fait)_
+* Authentification récente exigée, double validation en option. _(fait)_
+* Moteur d'exécution intégré : `ansible-core` isolé du serveur. Voir xref:adr/0010-remediation-engine.adoc[]. _(fait autrement : Ansible s'exécute sur la machine, voir xref:adr/0015-remediation-on-the-machine.adoc[])_
+* Simulation avant exécution, avec affichage des différences. _(fait)_
+* Instantané de la machine avant action, lorsque l'hyperviseur le permet. _(fait pour libvirt ; sans instantané, rien n'est appliqué)_
+* Correctif local : code Ansible attaché à une règle que la baseline ne sait pas corriger, relu et versionné. _(fait, relecture par un second administrateur)_
+* Réévaluation automatique après action, résultat dans l'historique. _(fait)_
+
+À vérifier ensemble::
+* Le code affiché pour une règle correspond à ce qui est exécuté.
+* Une règle en échec passe conforme après remédiation.
+* Une machine sans le profil sudo remédiation ne propose pas l'action.
+
+=== Itération 7 — Logiciels et conteneurs
+
+Objectif:: Savoir ce qui tourne sur chaque machine.
+
+Récits::
+* Inventaire des paquets et des services. _(fait, voir xref:ROOT:guides/software.adoc[])_
+* Reconnaissance des piles logicielles : nginx, FreeIPA, Docker, Podman, bases de données, etc. _(fait)_
+* Inventaire des conteneurs Docker et Podman et de leurs images. _(fait, conteneurs sans privilèges compris)_
+* SBOM par machine et par image. _(fait en CycloneDX ; par image pour Debian, Ubuntu et Alpine)_
+* Recherche dans tout le parc : « où tourne tel logiciel, en quelle version ». _(fait)_
+
+À vérifier ensemble::
+* La fiche d'une machine de test liste ses piles et ses conteneurs.
+* La recherche d'un logiciel renvoie les bonnes machines.
+
+=== Itération 8 — Vulnérabilités
+
+Objectif:: Une liste de CVE triée par urgence réelle.
+
+Récits::
+* Collecte des flux : avis des éditeurs, OSV, EPSS, CISA KEV. _(fait pour Rocky Linux, AlmaLinux, Debian et Alpine ; voir xref:adr/0016-vulnerabilities.adoc[] et xref:ROOT:guides/vulnerabilities.adoc[])_
+* Rapprochement avec les paquets et les images, en tenant compte des correctifs rétroportés. _(fait)_
+* Priorisation : exploitation connue, probabilité d'exploitation, sévérité, exposition. _(fait, sans le critère d'exposition)_
+* Vues par machine, par groupe, par CVE, par logiciel. _(fait ; par logiciel, par le filtre sur le nom du paquet et par pile logicielle)_
+* Description de chaque CVE par la liste CVE de MITRE, et CVE par pile système ou applicative. _(fait ; voir xref:adr/0018-cve-records.adoc[])_
+* Acceptation d'un risque, sur le modèle des dérogations. _(fait, pour une machine)_
+
+À vérifier ensemble::
+* Une CVE connue sur une machine de test est trouvée ; une CVE corrigée par rétroportage ne l'est pas.
+* Une CVE du catalogue KEV remonte en tête.
+
+=== Itération 9 — Mises à jour, fin de vie, redémarrage
+
+Objectif:: Corriger les CVE depuis la console et anticiper les fins de support.
+
+Récits::
+* Fin de vie des distributions et des logiciels : état actuel et échéances. _(fait pour les distributions et les images ; pas pour les logiciels empaquetés, voir xref:ROOT:guides/lifecycle.adoc[])_
+* Redémarrage requis : noyau et services à relancer. _(fait)_
+* Lancement des mises à jour : par CVE, par machine, par groupe. _(fait, sur la chaîne des remédiations ; voir xref:ROOT:guides/remediate.adoc[])_
+* Garde-fous : simulation préalable, fenêtres de maintenance, déploiement progressif, instantané. _(fait)_
+* Nouvelle analyse après mise à jour. _(fait : relevé des logiciels et vulnérabilités recalculées)_
+
+À vérifier ensemble::
+* Une machine en fin de support est signalée, avec sa date.
+* Une mise à jour lancée depuis la console fait disparaître la CVE visée.
+* Une action hors fenêtre de maintenance est refusée.
+
+=== Itération 10 — Alertes et intégrations
+
+Objectif:: Être prévenu sans ouvrir la console.
+
+Récits::
+* Courriel lorsqu'une CVE est publiée sur un logiciel présent dans le parc. _(fait ; voir xref:ROOT:guides/alerts.adoc[])_
+* Règles d'alerte par groupe et par niveau d'urgence. _(fait)_
+* Synthèse hebdomadaire. _(fait)_
+* Webhooks. _(fait, signés par HMAC-SHA256)_
+* Métriques au format Prometheus. _(fait)_
+* Export PDF d'un rapport. _(fait, produit par le serveur ; voir xref:adr/0017-alerts.adoc[])_
+
+À vérifier ensemble::
+* L'injection d'une CVE de test déclenche un courriel aux bons destinataires, et un seul.
+* Le PDF d'un rapport est présentable à un auditeur.
+
+=== Itération 11 — Durcissement et version 1.0
+
+Objectif:: Une version installable par un tiers, vérifiée de bout en bout.
+
+Récits::
+* Image de conteneur Docker publiée et signée, exécution sans privilèges. _(fait : signée par cosign sans clé à la publication, utilisateur 65532, système de fichiers en lecture seule ; publication à valider sur la première version)_
+* Versions signées, SBOM publié. _(fait : binaires reproductibles, `SHA256SUMS`, SBOM CycloneDX Go et web)_
+* Revue complète du modèle de menaces et test d'intrusion interne. _(fait pour la revue : chaque règle a son contrôle et son test, voir xref:ROOT:security/threat-model.adoc[] ; le test d'intrusion par un tiers reste à mener)_
+* Drydock audité par lui-même : rapport OpenSCAP et CVE de sa propre installation. _(fait, voir xref:ROOT:operations/self-audit.adoc[])_
+* Documentation d'installation, d'exploitation, de sauvegarde et de mise à niveau. _(fait ; voir xref:ROOT:operations/install.adoc[])_
+* Tableau de bord configurable : vue direction et vue technique par défaut, tableaux personnels ou partagés composés de cartes (indicateur, courbe, aires, barres, colonnes, anneau, tableau, carte de chaleur), sur un catalogue de requêtes en lecture seule ; historique des vulnérabilités. _(fait ; voir xref:ROOT:guides/dashboard.adoc[] et xref:adr/0021-dashboards.adoc[])_
+* Rotation de la clé maîtresse. _(fait ; voir xref:ROOT:operations/secret-key.adoc[])_
+
+À vérifier ensemble::
+* Installation depuis zéro en suivant uniquement la documentation.
+* Chaque point du modèle de menaces a un contrôle et un test associés.
+
+=== Itération 12 — Accès d'entreprise
+
+Objectif:: Joindre les zones fermées et se passer des clés permanentes sur les machines.
+
+Récits::
+* Machines de rebond : une machine de l'inventaire relaie la connexion SSH, un seul saut. _(fait ; voir xref:adr/0019-jump-hosts.adoc[] et xref:ROOT:guides/register-machine.adoc[])_
+* Certificats SSH courts : Drydock signe un certificat de quelques minutes à chaque connexion, les machines font confiance à son autorité. _(fait ; voir xref:adr/0020-ssh-certificates.adoc[])_
+* Authentification réglable dans _Réglages_ : OIDC, annuaire LDAP, ou comptes internes avec second facteur obligatoire, pour les petites structures. Changement à quatre yeux, sans risque de s'enfermer dehors. _(fait : comptes internes, annuaire LDAP, durées de session, clés de sécurité et quatre yeux ; voir xref:ROOT:security/authentication.adoc[], xref:adr/0022-local-accounts.adoc[], xref:adr/0024-ldap-directory.adoc[] et xref:adr/0025-security-keys.adoc[])_
+* Messagerie réglée dans _Réglages_ : modèles de services SMTP, test obligatoire avant enregistrement, changement à quatre yeux, avis de sécurité. _(fait ; voir xref:ROOT:security/mail.adoc[] et xref:adr/0023-mail-settings.adoc[])_
+* Autorité de clés d'hôte : une machine qui présente un certificat d'hôte signé par l'autorité de l'entreprise est reconnue sans validation manuelle.
+
+À vérifier ensemble::
+* Une machine derrière un bastion OpenSSH du lab, restreint par `PermitOpen`, est évaluée.
+* Une machine du lab configurée avec `TrustedUserCAKeys`, sans `authorized_keys`, est évaluée.
+
+=== Itération 13 — Surface d'exposition et inventaire cryptographique
+
+Objectif:: Savoir ce que chaque machine expose et avec quelle cryptographie.
+
+Récits::
+* Ports en écoute et processus associés.
+* Certificats TLS : échéance, émetteur, algorithmes.
+* Comptes locaux, règles sudo et `authorized_keys`.
+* Inventaire cryptographique : algorithmes SSH et TLS en usage, préparation à la migration post-quantique.
+
+=== Itération 14 — Moins de faux positifs : VEX et CSAF
+
+Objectif:: Ne signaler que les vulnérabilités réellement exploitables.
+
+Récits::
+* Lecture des avis CSAF et des déclarations VEX des éditeurs.
+* Une CVE déclarée non exploitable par l'éditeur est montrée comme telle, avec sa justification.
+
+=== Itération 15 — Export vers le SIEM
+
+Objectif:: Que le centre de supervision voie ce que voit Drydock.
+
+Récits::
+* Envoi du journal d'audit et des événements (nouvelle faille, régression, échec) en syslog et au format OCSF.
+
+=== Itération 16 — Droits par périmètre
+
+Objectif:: Déléguer un périmètre du parc sans en ouvrir le reste.
+
+Récits::
+* Un rôle accordé sur des groupes : l'opérateur d'une filiale ne voit et n'agit que sur ses machines.
+
+== Après la version 1.0
+
+Intégration Semaphore::
+Semaphore comme source d'inventaire et comme moteur d'exécution des remédiations. Voir xref:adr/0010-remediation-engine.adoc[].

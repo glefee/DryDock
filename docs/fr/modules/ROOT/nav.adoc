@@ -1,0 +1,33 @@
+.Utiliser Drydock
+* xref:index.adoc[Présentation]
+* Guides pratiques
+** xref:guides/dashboard.adoc[Lire le tableau de bord et composer le sien]
+** xref:guides/register-machine.adoc[Enregistrer une machine]
+** xref:guides/inventory-sources.adoc[Alimenter l'inventaire depuis une source]
+** xref:guides/evaluate.adoc[Évaluer une machine]
+** xref:guides/waivers.adoc[Déroger à une règle et suivre la dérive]
+** xref:guides/remediate.adoc[Corriger une règle en échec]
+** xref:guides/software.adoc[Savoir quels logiciels tournent, et où]
+** xref:guides/vulnerabilities.adoc[Savoir quelles vulnérabilités traiter d'abord]
+** xref:guides/lifecycle.adoc[Savoir quoi redémarrer et ce qui n'est plus maintenu]
+** xref:guides/alerts.adoc[Être prévenu sans ouvrir la console]
+** xref:guides/network-scan.adoc[Retrouver des machines par un scan réseau]
+** xref:guides/cli.adoc[Utiliser la ligne de commande]
+* Installer et exploiter
+** xref:operations/install.adoc[Installer Drydock]
+** xref:operations/operate.adoc[Exploiter Drydock au quotidien]
+** xref:operations/backup.adoc[Sauvegarder et restaurer]
+** xref:operations/upgrade.adoc[Mettre à jour]
+** xref:operations/secret-key.adoc[Changer la clé maîtresse]
+** xref:operations/self-audit.adoc[Auditer Drydock avec Drydock]
+* Explications
+** xref:remediation.adoc[Remédiations OpenSCAP]
+** xref:security/threat-model.adoc[Modèle de menaces]
+** xref:security/audit-log.adoc[Journal d'audit]
+* Référence
+** xref:security/access.adoc[Connexion, rôles et jetons]
+** xref:security/authentication.adoc[Régler l'authentification]
+** xref:security/mail.adoc[Régler la messagerie]
+** xref:security/sudo.adoc[Accès SSH et sudo]
+** xref:reference/api.adoc[API]
+** xref:reference/cli.adoc[Ligne de commande]

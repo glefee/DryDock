@@ -1,0 +1,157 @@
+= Documentation toolchain
+
+The documentation is treated as code: it lives in the repository, is reviewed in the same changes as the code, and its build fails when it is wrong.
+
+== Principles
+
+One page, one need::
+Each page belongs to exactly one of the four families of https://diataxis.fr/[Diátaxis].
+The navigation menu follows this layout.
++
+[cols="1,2,2"]
+|===
+|Family |Answers |Example
+
+|Tutorial
+|"I am new, guide me."
+|xref:getting-started.adoc[]
+
+|How-to guide
+|"I want to accomplish this task."
+|Registering a machine
+
+|Reference
+|"What is the exact value?"
+|xref:conventions.adoc[]
+
+|Explanation
+|"Why is it this way?"
+|xref:architecture.adoc[]
+|===
+
+Decisions are written down::
+Every structural choice is the subject of a short, dated xref:adr/index.adoc[architecture decision] that is never rewritten.
+
+Diagrams are text::
+They are written in https://mermaid.js.org/[Mermaid] in the pages and are reviewed like code.
+
+The build is strict::
+A broken cross-reference or a diagram that fails to render makes `make docs` fail.
+
+The documentation ships with the software::
+The site is embedded in the binary and can be read from the interface, with the same appearance.
+See xref:adr/0007-documentation-in-the-ui.adoc[].
+
+What can be generated is not written by hand::
+A reference copied by hand always ends up diverging from the software.
+
+== What is generated
+
+[cols="2,2,1"]
+|===
+|Content |Source |Status
+
+|Diagrams
+|Mermaid blocks in the pages, rendered by Kroki
+|In place
+
+|API reference
+|`api/openapi.yaml`
+|In place
+
+|Command-line reference
+|The `drydock` binary itself
+|In place
+
+|Code excerpts in the pages
+|Source files of the repository, included by tags
+|Iteration 0
+
+|Screenshots
+|Playwright, with `make docs-screenshots`
+|In place
+
+|Prose checking
+|Vale rules of the repository
+|Iteration 0
+|===
+
+Screenshots produced by the interface tests guarantee that the documentation shows the software as it is: a screen that changes updates its screenshot, a screen that disappears breaks the build.
+
+== Screenshots
+
+The screenshots of the documentation are not taken by hand: `web/screenshots/docs.spec.ts` drives the real server and records each screen in both languages, under `docs/<language>/modules/ROOT/images`.
+
+[source,console]
+----
+$ make docs-screenshots
+----
+
+Each screenshot is framed from the top of the page down to the element it shows, at double resolution.
+A secret displayed on screen is masked before the capture.
+A screenshot is regenerated as soon as the screen it shows changes.
+
+== Writing a diagram
+
+[source,asciidoc]
+----
+[mermaid,diagram-name]
+....
+flowchart LR
+    a[Interface] --> b[API]
+....
+----
+
+The name given to the block becomes the name of the image file; it is unique within the page.
+
+Diagrams are rendered by a *local* https://kroki.io/[Kroki] server, started by `make kroki-up`, and embedded in the site as SVG images.
+The public `kroki.io` service is not used: the architecture diagrams of a security tool do not leave the workstation that builds the documentation.
+The server images are pinned by digest in the `Makefile`.
+
+== Theme and integration into the interface
+
+The site uses a theme of its own, in `docs/ui`.
+It redefines neither colours nor components: `make docs` copies the tokens, the styles and the fonts of the web interface into it, so that both always look the same.
+
+The pages obey the same content security policy as the interface.
+Two extensions, in `docs/extensions`, see to it at build time:
+
+* `strict-csp.js` removes the inline styles that Asciidoctor writes into tables;
+* `diagram-labels.js` keeps diagram labels from being clipped when the browser lacks the fonts of the Kroki server.
+
+`make docs-embed` copies the built site into `internal/docsite/dist`, from where the binary embeds it.
+Drydock serves it under `/docs/fr/` and `/docs/en/`; the address `/docs` redirects to the language of the browser.
+The theme, density and language chosen in the interface apply to the documentation too.
+
+== Layout
+
+[cols="1,3"]
+|===
+|Path |Content
+
+|`docs/fr`, `docs/en`
+|The two languages, with the same tree and the same file names.
+
+|`docs/<language>/modules/ROOT`
+|User and operations documentation.
+
+|`docs/<language>/modules/dev`
+|Developer documentation, including this page.
+
+|`docs/ui`, `docs/extensions`
+|Drydock theme and build extensions.
+
+|`antora-playbook.fr.yml`, `antora-playbook.en.yml`
+|Site configuration for each language.
+
+|`package.json`
+|Pinned versions of Antora and of the Kroki extension.
+|===
+
+== Writing rules
+
+* One sentence per line in the AsciiDoc sources: git diffs stay readable.
+* Every page exists in French and in English, under the same path. Both versions are updated in the same commit; `make docs` fails if a page is missing in one language.
+* File names and diagram identifiers are in English, so that addresses are identical from one language to the other.
+* Code, comments and commits are in English.
+* A page describing behaviour that has not shipped yet says so in a note at the top.

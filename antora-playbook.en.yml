@@ -1,0 +1,36 @@
+site:
+  title: Drydock
+  # Required for Antora to produce the 404 page.
+  url: /docs/en
+  keys:
+    lang: en
+  start_page: drydock::index.adoc
+content:
+  sources:
+    - url: .
+      branches: HEAD
+      start_path: docs/en
+asciidoc:
+  attributes:
+    # Local Kroki server; diagrams are embedded at build time.
+    kroki-server-url: http://127.0.0.1:8000
+    kroki-fetch-diagram: true
+    kroki-default-format: svg
+  extensions:
+    - asciidoctor-kroki
+runtime:
+  log:
+    failure_level: warn
+ui:
+  bundle:
+    url: ./docs/ui
+antora:
+  extensions:
+    - ./docs/extensions/strict-csp.js
+    - ./docs/extensions/diagram-labels.js
+    - ./docs/extensions/search-index.js
+urls:
+  redirect_facility: disabled
+output:
+  clean: true
+  dir: build/site/en

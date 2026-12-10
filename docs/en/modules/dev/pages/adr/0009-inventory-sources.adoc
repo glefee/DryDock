@@ -1,0 +1,68 @@
+= ADR 9 — The inventory comes from synchronised external sources
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+The list of machines already exists elsewhere: in an Ansible inventory, in NetBox, in the hypervisor, in the directory.
+Typing it again into Drydock creates a second register that drifts from the first.
+
+== Decision
+
+Drydock keeps its inventory up to date from _inventory sources_, in the manner of an Ansible scheduler that reads its inventory from a repository.
+
+A source has a type, a configuration, an access secret and a synchronisation frequency.
+Several sources can coexist.
+
+[cols="1,3"]
+|===
+|Type |What is read
+
+|Ansible inventory
+|An INI or YAML file, uploaded by hand or read from a git repository. Hosts, groups, connection variables.
+
+|Semaphore
+|The inventories of a project, through the API. Hosts, groups. Planned for a later phase.
+
+|NetBox
+|Virtual machines and devices, through the API. Sites, roles, tags, addresses.
+
+|OpenNebula
+|Virtual machines, through the API. Clusters and labels.
+
+|FreeIPA
+|Hosts and host groups.
+
+|Scan of an IP range
+|Addresses that answer over SSH. The machines found are proposed, never added automatically.
+
+|Manual entry
+|One machine at a time, or a CSV file.
+|===
+
+Common rules::
+* A synchronisation only reads the source. Drydock never writes to it.
+* Each machine keeps track of its source. The fields that come from it cannot be edited in Drydock; they are corrected at the source.
+* The groups and tags of the source become Drydock groups and tags, through a mapping that can be set per source.
+* A machine that disappears from its source is flagged, then archived after a delay. Its history is kept; nothing is deleted automatically.
+* A machine present in two sources is matched by its name and addresses; a conflict is flagged, not settled silently.
+* An imported machine is not monitored until an SSH access and a sudo profile are attached to it.
+
+== Consequences
+
+* The company's register remains the source of truth; Drydock mirrors it.
+* Adding a source type means writing a connector, without touching the rest.
+* Whatever comes from a source is untrusted data: names and tags are validated on input and escaped on display.
+* The access secrets of the sources are encrypted like the SSH keys, and limited to read access.
+* An unavailable source does not block Drydock: the last successful synchronisation stays in force, and its age is displayed.
+
+== Implementation (iteration 3)
+
+* Ansible inventory in a git repository: Drydock reads the raw file over https, at the address the forge exposes, with a token. It embeds no git client: neither a `git` binary in the image, nor a git library and its dependencies.
+* Source addresses use https, with no exception outside the loopback interface; no redirect is followed; paging is driven by Drydock, never by the links an answer returns.
+* A stored secret is only sent to the address it was entered for: changing the address requires entering it again.
+* A source sets the SSH key, the account and the port of the machines it creates. The accounts of an Ansible inventory are ignored. Nothing is read from an imported machine until its host key is trusted.
+* The mapping of groups and tags is fixed per source type; making it adjustable is still to do, as are the scan of an IP range and the adoption of a machine in conflict.
+* The OpenNebula and FreeIPA connectors are tested against simulated servers, not yet against real ones.

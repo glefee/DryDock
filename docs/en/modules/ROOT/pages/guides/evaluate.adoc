@@ -1,0 +1,102 @@
+= Evaluate a machine
+
+An evaluation compares a machine to a profile of a SCAP baseline, for example a level of ANSSI BP-028, and produces a report rule by rule.
+It changes nothing on the machine.
+
+You first need a registered machine whose host key is approved (see xref:guides/register-machine.adoc[]), and the audit script installed on that machine (see xref:security/sudo.adoc[]).
+
+== 1. Load a baseline
+
+Loading requires the administrator role.
+In _Compliance_, name the baseline and choose the SCAP file: a _source data stream_, for example `/usr/share/xml/scap/ssg/content/ssg-rl9-ds.xml` from the `scap-security-guide` package.
+
+image::baselines.png[A loaded baseline and its profiles]
+
+Drydock reads the file, lists its profiles and counts for each the rules that have an Ansible or a Bash fix.
+It shows the SHA-256 digest of the file: compare it with the one of your source.
+
+[WARNING]
+====
+OpenSCAP runs the content of a baseline as `root` on the evaluated machines.
+Load only files whose origin you know.
+====
+
+A loaded baseline never changes.
+For a newer version, load the new file under another name; each report keeps the baseline that produced it.
+A baseline used by a machine, a group or a report cannot be deleted.
+
+== 2. Assign a profile
+
+On the page of a machine, in the _Compliance_ zone, choose the profile and confirm.
+You can also assign a profile to a group, in _Inventory_ then _Groups_: its machines inherit it.
+
+The profile of a machine takes precedence over the one of its groups.
+If several groups of the machine have a profile, Drydock keeps the one of the first group in alphabetical order.
+
+Assigning and launching require the operator role.
+
+== 3. Launch the evaluation
+
+Click _Evaluate now_.
+The evaluation joins a queue; its state is shown on the machine page and in _Compliance_.
+Only one evaluation per machine waits or runs at a time, and four machines at most are evaluated together.
+
+Allow from fifteen seconds to a few minutes depending on the profile and on the machine.
+A queued or running evaluation can be cancelled; if the server restarts, it resumes by itself.
+
+On failure, Drydock gives the reason: machine unreachable, host key changed, OpenSCAP missing, audit script missing or refused by sudo.
+No report is created then, and the previous one remains the latest known.
+
+== 4. Read the report
+
+image::report.png[The report of a machine: score, failed rules by severity, detail of a rule]
+
+The report gives the score computed by OpenSCAP, the number of passed and failed rules, then the list of rules.
+Failed rules are shown first, the most severe on top.
+Filter by result, by severity or by text.
+
+Click a rule to read its description, its rationale, and whether the baseline provides a fix.
+
+Each evaluation adds a report to the history of the machine, without erasing the earlier ones.
+
+To hand the report to an auditor, _Download the PDF report_.
+The A4 document is produced by the server in the language and time zone of the page:
+
+* the machine, its system, its groups, the baseline and the profile, the date of the evaluation, the date of issue and its author;
+* the score and the counts, the failed rules by severity and the change since the previous report;
+* the failed rules, most severe first, then the waivers with their justification, approver and expiry, then every other rule.
+
+Each page recalls the report identifier and its page numbers.
+Each download is written to the audit log.
+Through the API: `+GET /api/v1/reports/{id}/pdf?lang=en&tz=Europe/London+`.
+
+== Schedule the evaluations
+
+On the page of a machine or in the list of groups, the *Scheduled evaluation* field sets the frequency: every day, every week or every 30 days.
+The API accepts any period from 1 to 8,760 hours (`everyHours`).
+
+* The first evaluation starts as soon as the period is chosen, if the machine was never evaluated.
+* An evaluation launched by hand postpones the next one by one period.
+* A machine whose host key is not verified is not evaluated.
+* Drydock queues at most 20 evaluations per minute, to spread the load of a large fleet.
+* Each scheduled evaluation is in the audit log, requested by `drydock`.
+
+With a period, a regression is detected without anyone acting: see xref:guides/waivers.adoc[].
+
+== From the command line
+
+[source,sh]
+----
+drydock baseline load -name rocky9-ssg ssg-rl9-ds.xml
+drydock baseline list
+drydock evaluate -wait srv-web-01
+drydock report srv-web-01
+----
+
+`evaluate` uses the profile assigned to the machine; `-baseline` and `-profile` name another one for this run.
+With `-wait`, the command waits for the end and prints the result; it fails if the evaluation fails.
+
+== Not supported yet
+
+* Tailoring files.
+* Evaluating a whole group in one action.

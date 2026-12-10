@@ -1,0 +1,52 @@
+= ADR 10 — Les remédiations exécutent le code Ansible affiché
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+NOTE: Le moteur intégré est précisé par xref:adr/0015-remediation-on-the-machine.adoc[l'ADR 15] : Ansible s'exécute sur la machine, pas à côté de Drydock.
+
+== Contexte
+
+Une baseline SCAP fournit ses correctifs en Ansible et en Bash.
+`oscap` sait appliquer le correctif Bash directement sur la machine, mais l'opérateur ne voit alors pas ce qui s'exécute.
+Certains sites disposent déjà d'un ordonnanceur Ansible, Semaphore par exemple, avec ses clés, son inventaire et son historique.
+
+== Décision
+
+Une remédiation exécute le code Ansible que l'interface affiche, et rien d'autre.
+
+. Drydock assemble un playbook à partir des correctifs des règles choisies, variables résolues.
+. Le playbook est figé et identifié par son empreinte ; c'est cette version qui est montrée à l'opérateur, puis exécutée.
+. Après l'exécution, Drydock réévalue les règles concernées.
+
+L'exécution est confiée à un _moteur_.
+La première version livre le moteur intégré ; le moteur Semaphore est prévu dans un second temps.
+
+[cols="1,3"]
+|===
+|Moteur |Fonctionnement
+
+|Intégré
+|`ansible-core` est installé à côté de Drydock, qui le lance dans un environnement isolé, avec le compte SSH et le profil sudo remédiation de la machine.
+
+|Semaphore
+|Drydock dépose le playbook dans un dépôt git lu par Semaphore, sur une branche propre à la remédiation, puis démarre une tâche par l'API de Semaphore en la limitant aux machines visées. Il suit l'état de la tâche et en récupère la sortie.
+|===
+
+Le correctif Bash reste affiché à titre d'information ; Drydock ne l'exécute pas.
+
+== Conséquences
+
+* Ce que l'opérateur lit est ce qui s'exécute, quel que soit le moteur.
+* Avec Semaphore, Drydock ne détient aucun accès capable de modifier une machine : il garde le seul profil audit, et les clés de remédiation restent dans Semaphore.
+* Avec Semaphore, chaque remédiation apparaît aussi dans l'historique de l'ordonnanceur.
+* Le moteur intégré ajoute Python et `ansible-core` aux dépendances d'exécution ; ils sont isolés du serveur et épinglés.
+* Le moteur Semaphore dépend de l'API d'un produit tiers : une version minimale est exigée, et vérifiée à la configuration.
+* Une simulation (`--check --diff`) est proposée avant toute exécution, avec les deux moteurs.
+
+== Points à vérifier avant de développer le moteur Semaphore
+
+L'API de Semaphore documente le démarrage d'une tâche avec une limite d'hôtes, un mode simulation, un mode diff et une branche git, ainsi que la lecture de l'état et de la sortie d'une tâche.
+Elle ne documente pas le choix d'un commit précis ; c'est pourquoi chaque remédiation utilise sa propre branche.
+Ce fonctionnement est à valider sur l'instance Semaphore cible par un essai, avant de développer ce moteur.

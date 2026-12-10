@@ -1,0 +1,70 @@
+= Set up mail
+
+Drydock sends alerts and security notices by mail.
+The sending server is set in _Settings_ → _Mail_, for administrators only.
+Any service that accepts SMTP will do: an internal server, Mailjet, Brevo, Amazon SES, Microsoft 365.
+
+image::mail.png[The Mail page: settings and a successful test]
+
+== Set the server
+
+. Pick a template to fill in the server, the port and the encryption, or type them.
+. Enter the account, if one is needed. At Mailjet, the user name is the API key and the password the secret key.
+. Enter the sender, an address the service allows (verified domain, SPF and DKIM), and the address of the security notices.
+. Send a test message. The result shows each stage: server reached, encryption, account, sender, recipient, delivery. A failed stage says what to check.
+. Save. The button turns on only after a successful test of exactly these settings.
+
+Encryption is required: STARTTLS, usually on port 587, or TLS from the start on port 465.
+The certificate of the server is always verified.
+If an internal authority issued it, paste its PEM certificate into _Certificate authority_; it serves the mail server only.
+
+The password is encrypted with the master key, like the SSH keys, and covered by `drydock rekey`.
+It is never shown again: to change it, use _Replace_. Without a new password, the test and the save keep the current one.
+It appears neither in the audit log nor in the notices.
+
+== Who decides a change
+
+The mail server carries the security notices: diverting it would silence the alarm.
+Its changes therefore follow the rules of the authentication (see xref:security/authentication.adoc[]):
+
+* a sign-in less than 15 minutes old;
+* with two administrators or more, the approval of someone other than the author, within 24 hours;
+* a successful test of the same settings, by the same administrator, within 30 minutes. A test is good for one save only.
+
+The approver sees the current and the proposed settings, line by line. The password shows only as _unchanged_ or _replaced_.
+
+image::mail-pending.png[A pending change of the mail server: current and proposed settings]
+
+The changes also appear in the history of _Settings_ → _Authentication_, and every test is written to the audit log.
+
+== Security notices
+
+The security notices address receives a message, in French and English, for every change of the authentication or of the mail server: proposed, applied or rejected.
+This is how a change made by a lone administrator, with no one to approve it, does not go unnoticed.
+When the address itself changes, both the old and the new one are told.
+
+Pick a mailbox read by someone other than the Drydock administrators: the security team, for instance.
+
+== Set by the environment
+
+The environment variables of the server win over the console.
+When `DRYDOCK_SMTP_URL` is set, the page shows the settings without letting anyone change them.
+
+[cols="1,3"]
+|===
+|Variable |Purpose
+
+|`DRYDOCK_SMTP_URL`
+|`smtp://host:587`: the server must offer STARTTLS, otherwise sending is refused. `smtps://host:465`: TLS from the start. Cleartext is accepted only towards the loopback interface.
+
+|`DRYDOCK_SMTP_FROM`
+|Sender address, for instance `drydock@example.org`.
+
+|`DRYDOCK_SMTP_USERNAME`, `DRYDOCK_SMTP_PASSWORD`
+|Account on the mail server, if it asks for one. The password is never sent without TLS.
+
+|`DRYDOCK_SMTP_NOTIFY`
+|Address of the security notices.
+|===
+
+Removing these variables hands the setting back to the console at the next restart.

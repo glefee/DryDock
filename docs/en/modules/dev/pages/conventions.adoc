@@ -1,0 +1,100 @@
+= Development conventions
+
+These rules apply to every change.
+Those that can be checked by a tool are: `make check` must pass before any commit.
+
+== Go code
+
+Reference::
+The https://google.github.io/styleguide/go/[Google Go Style Guide] is authoritative, supplemented by https://go.dev/doc/effective_go[Effective Go] and the https://go.dev/wiki/CodeReviewComments[Go Code Review Comments].
+
+Formatting::
+`gofumpt` and `goimports`, applied by `make fmt`.
+No style discussion in review: the tool decides.
+
+Static analysis::
+`golangci-lint` with the repository configuration (`.golangci.yml`), which includes `staticcheck`, `gosec`, `revive` and `errorlint`.
+A warning gets fixed; a `//nolint` exclusion names the linter and gives the reason on the same line.
+
+Errors::
+* An error is returned, not logged and then ignored.
+* Context is added with `fmt.Errorf("...: %w", err)`.
+* Messages start with a lowercase letter and do not end with a full stop.
+* `panic` is reserved for programming errors detected at startup.
+
+Structure::
+* `context.Context` is the first parameter of any function that performs I/O.
+* No mutable global state.
+* The standard library first. Any new dependency is justified in the description of the change; a structural dependency is the subject of an xref:adr/index.adoc[architecture decision].
+
+== Comments
+
+Comments are in English and follow the https://go.dev/doc/comment[Go Doc Comments].
+
+* Every package and every exported identifier has a doc comment.
+* This comment is a complete sentence that starts with the name of what it describes and ends with a full stop.
+* A comment in the body of a function explains *why*, never *what*. If the code needs to be paraphrased, it must be rewritten.
+* No commented-out code, no change log in the files: git takes care of that.
+* A remaining task is written `// TODO(#123): ...` with the ticket number.
+
+[source,go]
+----
+// Fingerprint returns the SHA-256 fingerprint of key in the format
+// printed by ssh-keygen, so operators can compare the two by eye.
+func Fingerprint(key ssh.PublicKey) string {
+----
+
+== Tests
+
+* Every change comes with its unit tests, written with the `testing` package and in table form when there are several cases.
+* Hostile inputs are tested just like the nominal cases: everything that comes from a fleet machine or from a user.
+* Tests depend neither on the network nor on execution order, and pass with `-race`.
+* Every screen added or modified has a Playwright test that replays the user journey.
+
+== Interface text
+
+* No user-visible text is hard-coded: it goes through the message catalogues, in French and in English.
+* Dates, numbers and durations are formatted according to the user's region, never by hand.
+* API error messages, the command line and the logs are in English.
+
+The full rules are in xref:adr/0008-internationalization.adoc[].
+
+== Security
+
+The design rules are in xref:ROOT:security/threat-model.adoc[].
+A change that touches access, secrets or command execution updates that page in the same commit.
+
+[#commits]
+== Commits
+
+Messages follow https://www.conventionalcommits.org/en/v1.0.0/[Conventional Commits 1.0] and are written in English.
+
+----
+<type>(<scope>): <summary in the imperative, 72 characters at most, no trailing full stop>
+
+<optional body: why this change, not how>
+----
+
+[cols="1,3"]
+|===
+|Type |Usage
+
+|`feat` |New user-visible feature
+|`fix` |Bug fix
+|`docs` |Documentation only
+|`refactor` |Code change with no functional effect
+|`perf` |Performance improvement
+|`test` |Addition or correction of tests
+|`build` |Build tooling, dependencies
+|`ci` |Continuous integration
+|`chore` |Repository maintenance
+|`revert` |Revert of a commit
+|===
+
+* A commit carries a single logical change and leaves the repository in a state that passes `make check`.
+* A breaking change is flagged by `!` after the type and by a `BREAKING CHANGE:` footer.
+* The `commit-msg` hook checks the form of the message; it is enabled with `make hooks`.
+
+== Versions
+
+Versions follow https://semver.org/[SemVer 2.0].

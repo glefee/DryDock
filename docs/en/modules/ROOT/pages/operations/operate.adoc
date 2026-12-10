@@ -1,0 +1,85 @@
+= Operate Drydock day to day
+
+== What Drydock does on its own
+
+Without anyone acting, the server:
+
+* reads the vulnerability feeds again once a day, and as soon as a machine of a new distribution is collected;
+* starts the scheduled evaluations;
+* synchronises the inventory sources at the interval chosen for each;
+* sends the alerts and the digests at the planned times.
+
+It never changes a machine unless an operator asked for it.
+
+== Know whether it is well
+
+[cols="1,3"]
+|===
+|Checkpoint |What it says
+
+|`/healthz`
+|The process answers. For a liveness probe.
+
+|`/readyz`
+|The process answers *and* reaches its database. This is what the `drydock health` command checks, used by the health check of the image.
+
+|`/api/v1/metrics`
+|The state of the fleet and the age of each feed, in the Prometheus format, with a token of the viewer role. See xref:guides/alerts.adoc#_monitor_with_prometheus[Monitor with Prometheus].
+|===
+
+Useful alerts on the metrics:
+
+* `drydock_feed_age_seconds` beyond two days: a feed is no longer read, recent vulnerabilities are missing;
+* `drydock_machines_unreachable` rising: SSH key removed, firewall, machine switched off;
+* the series itself missing: Drydock no longer answers.
+
+== Read the log
+
+Drydock writes its log to standard error, one JSON line per event:
+
+[source,shell]
+----
+docker compose --file compose.yaml logs --follow drydock
+----
+
+The `ERROR` level flags a failed request or task; `WARN` a tolerated situation, such as a service over HTTP on the loopback interface.
+The log holds no secret, key or token.
+
+This technical log is distinct from the *audit log*, which records every action of the users in the database, chained by hashes: see xref:security/audit-log.adoc[].
+Verify its chain regularly, with an administrator token:
+
+[source,shell]
+----
+drydock audit verify
+----
+
+== Outbound connections
+
+The server opens connections to:
+
+* the managed machines, over SSH;
+* the identity provider, over HTTPS;
+* the five vulnerability feeds, over HTTPS, unless `DRYDOCK_VULN_FEEDS=off` or they are redirected to a mirror;
+* the mail server and the webhooks of the alerts, if configured;
+* the hypervisors, over SSH, for the snapshot before a remediation, if configured.
+
+Nothing else: an outbound firewall can stick to this list.
+
+== Regular tasks
+
+[cols="1,2"]
+|===
+|Frequency |Task
+
+|Every day
+|Check that the nightly backup took place (xref:operations/backup.adoc[]).
+
+|Every week
+|Look whether a new version of Drydock is published; verify the chain of the audit log.
+
+|Every quarter
+|Restore a backup on a test instance; review the members of the Drydock groups at the identity provider, and the API tokens.
+
+|Every year, or when someone who knew it leaves
+|Change the master key (xref:operations/secret-key.adoc[]) and the SSH key of Drydock on the machines.
+|===

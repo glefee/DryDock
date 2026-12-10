@@ -1,0 +1,120 @@
+= Enregistrer une machine
+
+Ce guide ajoute une machine à l'inventaire et vérifie que Drydock peut la joindre.
+Il demande le rôle opérateur ; la création d'une clé SSH demande le rôle administrateur.
+
+== 1. Créer une clé SSH
+
+Dans _Inventaire_ puis _Clés SSH_, créez une clé en laissant Drydock générer la paire.
+La clé privée est chiffrée dans la base et ne peut plus en sortir ; seule la clé publique s'affiche.
+
+image::ssh-keys.png[La page Clés SSH, avec la clé publique à installer]
+
+Une même clé peut servir à plusieurs machines.
+Séparer les clés par environnement limite la portée d'une compromission.
+
+== 2. Préparer la machine
+
+Sur la machine, créez un compte dédié et installez-y la clé publique copiée à l'étape précédente :
+
+[source,console]
+----
+# useradd --create-home --shell /bin/bash drydock
+# install -d -m 700 -o drydock -g drydock /home/drydock/.ssh
+# echo 'ssh-ed25519 AAAA... drydock:production' > /home/drydock/.ssh/authorized_keys
+# chown drydock:drydock /home/drydock/.ssh/authorized_keys
+# chmod 600 /home/drydock/.ssh/authorized_keys
+----
+
+Drydock refuse le compte `root`.
+Les droits sudo du compte sont décrits dans xref:security/sudo.adoc[].
+
+== 3. Enregistrer la machine
+
+Dans _Inventaire_, choisissez _Ajouter une machine_ et indiquez son nom, son adresse, le compte et la clé.
+Les étiquettes et les groupes servent ensuite à filtrer l'inventaire.
+
+== 4. Valider la clé d'hôte
+
+Cliquez _Tester la connexion_.
+À la première connexion, Drydock ne connaît pas la machine : il s'arrête dès qu'elle a présenté sa clé d'hôte et affiche son empreinte, sans s'authentifier ni rien lire.
+
+image::host-key.png[L'empreinte de la clé d'hôte, à comparer avant de la valider]
+
+Sur la machine, affichez l'empreinte de sa clé :
+
+[source,console]
+----
+$ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+----
+
+Si les deux empreintes sont identiques, validez.
+C'est cette vérification qui garantit que Drydock parle à la bonne machine et non à un intermédiaire.
+
+== 5. Lire le résultat
+
+Une fois la clé validée, Drydock se connecte et relève le système, le noyau et le profil sudo disponible.
+
+image::machine.png[La fiche d'une machine joignable]
+
+[cols="2,4"]
+|===
+|État |Ce qu'il signifie
+
+|Joignable
+|La clé d'hôte est celle de confiance et le compte s'est connecté.
+
+|Clé d'hôte à valider
+|La machine a présenté une clé que personne n'a encore vérifiée.
+
+|Clé d'hôte modifiée
+|La machine présente une autre clé que celle de confiance. Drydock refuse de s'y connecter. Si la machine a été réinstallée, vérifiez la nouvelle empreinte avant de la valider.
+
+|Accès refusé par la machine
+|La clé publique n'est pas installée pour ce compte, ou le compte n'existe pas. Si la clé présente un certificat, la machine ne fait pas encore confiance à l'autorité de Drydock.
+
+|Injoignable
+|Aucune réponse sur cette adresse et ce port.
+
+|Rebond en échec
+|La machine de rebond a refusé Drydock, ou n'a pas pu joindre la machine visée.
+|===
+
+== Joindre une machine par un rebond
+
+Une machine d'une zone que Drydock ne joint pas directement se joint à travers une machine de rebond, un bastion SSH.
+
+. Enregistrez le bastion comme une machine ordinaire, testez la connexion et validez sa clé d'hôte.
+. Enregistrez la machine visée avec l'adresse que le bastion, lui, sait joindre, et choisissez le bastion dans _Rebond SSH_.
+. Testez la connexion et validez la clé d'hôte de la machine visée, comme à l'étape 4.
+
+image::jump-host.png[La fiche d'une machine jointe par un rebond]
+
+Le bastion ne fait que relayer la connexion : Drydock n'y exécute aucune commande, et la session SSH vers la machine visée est chiffrée de bout en bout.
+Sa clé d'hôte est vérifiée à chaque connexion, comme celle de la machine.
+
+Il y a un seul rebond : le bastion se joint directement, et une machine qui sert de rebond ne peut pas en avoir un elle-même.
+Un bastion ne peut pas être archivé tant que des machines passent par lui.
+
+Le compte que Drydock utilise sur le bastion n'a besoin d'aucun droit sudo, seulement du relais TCP : voir xref:security/sudo.adoc#_le_compte_de_rebond[Le compte de rebond].
+
+== Se connecter par certificat
+
+Plutôt qu'une clé installée pour toujours dans `authorized_keys`, Drydock peut présenter à chaque connexion un certificat SSH qu'il signe lui-même, valable cinq minutes.
+
+. Dans _Inventaire_ puis _Clés SSH_, créez l'_Autorité de certification SSH_. Sa clé privée est chiffrée comme celles des clés SSH et ne sort jamais de Drydock.
+. Déclarez sa clé publique sur chaque machine, voir xref:security/sudo.adoc#_accepter_les_certificats_de_drydock[Accepter les certificats de Drydock].
+. Sur la clé SSH des machines concernées, choisissez _Présenter un certificat_.
+. Testez la connexion. Une fois la machine jointe par certificat, la ligne de `authorized_keys` peut être retirée.
+
+image::ssh-authority.png[L'autorité de certification SSH et sa clé publique à déclarer]
+
+Chaque certificat :
+
+* n'est valable que pour le compte de la machine, jamais pour `root` ;
+* expire cinq minutes après sa signature ;
+* porte le nom et l'identifiant de la machine, que `sshd` écrit dans son journal ;
+* n'autorise ni terminal, ni transfert d'agent, ni redirection, sauf le relais vers un rebond.
+
+Le choix vaut pour toutes les machines de la clé : passez-les à l'autorité avant de basculer la clé, ou créez une clé distincte pour les machines déjà prêtes.
+

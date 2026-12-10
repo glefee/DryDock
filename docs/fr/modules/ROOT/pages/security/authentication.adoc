@@ -1,0 +1,146 @@
+= Régler l'authentification
+
+Drydock propose trois façons de se connecter : le fournisseur d'identité de l'organisation (OpenID Connect), l'annuaire de l'entreprise (LDAP) et des comptes internes, gérés dans Drydock, pour une petite structure sans annuaire.
+Le réglage se fait dans _Réglages_ → _Authentification_, réservé aux administrateurs.
+
+image::authentication-pending.png[La page Authentification, avec un changement en attente d'approbation]
+
+== Qui décide d'un changement
+
+Changer l'authentification peut fermer la porte à tout le monde. Drydock applique donc ces règles :
+
+* Toute modification demande une authentification de moins de 15 minutes. Sinon, la page propose de s'authentifier de nouveau.
+* *Quatre yeux.* Dès que deux administrateurs peuvent se connecter, un changement est seulement proposé. Il s'applique quand un autre administrateur l'approuve, et expire sans effet au bout de 24 heures. L'auteur peut retirer sa proposition, jamais l'approuver.
+* *Administrateur seul.* Personne ne peut approuver : le changement s'applique tout de suite, avec les autres protections. Dès qu'un second administrateur se connecte, les quatre yeux s'appliquent d'eux-mêmes.
+* *Anti-verrouillage.* Un changement qui ne laisserait aucun administrateur capable de se connecter est refusé, au moment de la proposition comme à l'approbation. Sans fournisseur d'identité, les comptes internes ne peuvent pas être désactivés.
+* Tout est inscrit au journal d'audit : proposition, approbation, refus, connexions réussies et échouées.
+* Chaque proposition, application ou refus est signalé par courriel à l'adresse des avis de sécurité (voir xref:security/mail.adoc[]).
+
+Un administrateur compte comme actif s'il a un compte interne avec mot de passe et second facteur, ou si sa dernière connexion par le fournisseur d'identité lui a donné le rôle administrateur.
+
+== OpenID Connect
+
+Le fournisseur se configure par l'environnement du serveur (voir xref:security/access.adoc[]), jamais depuis l'interface : la page le montre, sans pouvoir le modifier.
+Il est facultatif. Sans lui, la connexion passe uniquement par les comptes internes.
+
+== Annuaire LDAP
+
+image::ldap.png[La page Annuaire LDAP : réglages et test réussi avec un vrai compte]
+
+L'annuaire de l'entreprise (OpenLDAP, Active Directory, FreeIPA) vérifie l'identifiant et le mot de passe ; ses groupes donnent le rôle.
+Le second facteur reste celui de Drydock : une personne de l'annuaire s'inscrit par un lien, comme un compte interne.
+Drydock ne garde aucun mot de passe d'utilisateur ; seul celui du compte de service est stocké, chiffré avec la clé maîtresse.
+
+Le réglage se fait dans _Réglages_ → _Authentification_ → _Annuaire LDAP_ :
+
+. Adresse : `ldaps://` sur le port 636, ou `ldap://` avec StartTLS obligatoire. Plusieurs adresses, séparées par des espaces, servent de secours. Le certificat est toujours vérifié ; collez l'autorité interne si le système ne la connaît pas.
+. Compte de service : un compte en lecture seule qui cherche les personnes et leurs groupes. La connexion anonyme est refusée.
+. Personnes : la base, l'attribut d'identifiant (`uid` pour OpenLDAP et FreeIPA, `sAMAccountName` pour Active Directory) et un filtre, par exemple pour écarter les comptes désactivés. L'identifiant saisi est échappé : il ne peut pas modifier le filtre.
+. Groupes : l'attribut `memberOf` de la personne, ou les groupes qui la citent (`member`, `uniqueMember`) sous une base donnée. Les groupes imbriqués ne sont pas suivis.
+. Rôles : le DN du groupe qui donne chaque rôle. Le rôle le plus élevé l'emporte ; sans groupe, pas de connexion.
+. Testez avec un vrai compte : le résultat montre chaque étape, la personne trouvée, ses groupes et le rôle donné. Enregistrer demande un test réussi des mêmes réglages dans les 30 minutes.
+
+Le changement suit les règles de la section précédente : authentification récente, quatre yeux, avis de sécurité.
+
+image::ldap-pending.png[Un changement de l'annuaire en attente : réglages actuels et proposés]
+
+=== Première connexion d'une personne de l'annuaire
+
+. La personne se connecte une première fois : son mot de passe est vérifié, son compte apparaît dans la liste avec la mention _annuaire_, sans second facteur. La connexion s'arrête là, avec le même message que pour un mauvais mot de passe.
+. Un administrateur crée son lien d'inscription (_Nouveau lien_). Il peut aussi l'ajouter d'avance : _Ajouter un compte_ → _Personne de l'annuaire_.
+. Sur la page du lien, la personne saisit le mot de passe de l'annuaire, vérifié auprès de lui, puis enregistre son application d'authentification.
+
+Le lien seul ne suffit pas : il faut aussi le mot de passe de l'annuaire.
+
+=== Ce que Drydock applique
+
+* Le rôle est relu à chaque connexion. Une personne sortie de tous les groupes perd son rôle et ses sessions à sa connexion suivante ; sinon, sa session dure au plus sa durée normale.
+* Enregistrer ou retirer l'annuaire ferme les sessions ouvertes par l'annuaire.
+* Un compte bloqué ou verrouillé par Drydock n'est pas présenté à l'annuaire : le verrouillage de l'annuaire ne s'emballe pas.
+* Un compte interne et une personne de l'annuaire ne partagent jamais un identifiant : le compte interne l'emporte.
+* Si l'annuaire ne répond pas, la connexion le dit, sans rien révéler du compte ; les comptes internes et OpenID Connect restent utilisables.
+
+== Comptes internes
+
+image::authentication-users.png[Les comptes internes et le lien d'inscription affiché une seule fois]
+
+Drydock ne choisit ni n'envoie de mot de passe :
+
+. Un administrateur crée le compte : nom, identifiant et rôle. Avec deux administrateurs, la création attend l'approbation d'un autre.
+. Celui qui applique le changement reçoit un lien d'inscription, affiché une seule fois. Il le transmet à la personne par un canal sûr. Le lien vaut 24 heures et une seule utilisation.
+. La personne y choisit son mot de passe et enregistre son second facteur dans une application d'authentification (TOTP). Aucun accès n'est possible avant.
+
+image::enroll.png[La page d'inscription : mot de passe, puis second facteur]
+
+Les mots de passe suivent les recommandations du NIST SP 800-63B :
+
+* 14 caractères au moins et 128 au plus, sans règle de composition ;
+* refusés s'ils figurent dans la liste de mots de passe compromis fournie avec Drydock (environ 25 000 entrées issues de SecLists), ou s'ils contiennent l'identifiant ou le nom ;
+* hachés avec Argon2id (64 Mio, 2 passes), jamais réaffichés ni envoyés par courriel.
+
+À la connexion, la personne saisit son identifiant et son mot de passe, puis le code de son application, ou touche sa clé de sécurité (voir <<keys>>). Un code ne sert qu'une fois.
+
+image::sign-in-local.png[La page de connexion avec l'authentification unique et un compte Drydock]
+
+Les tentatives échouées sont comptées par compte :
+
+* après 5 échecs, le compte attend 15 minutes ;
+* chaque nouvel échec double le délai, jusqu'à 24 heures ;
+* un administrateur peut débloquer le compte.
+
+Une même adresse ne peut pas envoyer plus de 20 tentatives par minute. La réponse est la même pour un identifiant inconnu, un mauvais mot de passe ou un compte bloqué, pour ne rien révéler des comptes.
+
+Un mot de passe oublié ou un téléphone perdu se règlent par une réinitialisation, faite par un administrateur. Elle efface le mot de passe, le second facteur et les clés de sécurité, ferme les sessions, révoque les jetons d'API et produit un nouveau lien.
+
+[#keys]
+== Clés de sécurité
+
+image::factors.png[La page Mes seconds facteurs : deux clés de sécurité et l'application TOTP]
+
+Une clé de sécurité (FIDO2, WebAuthn) peut remplacer le code TOTP au moment de la connexion. Elle reste un second facteur : le mot de passe, interne ou de l'annuaire, est toujours demandé avant.
+
+* Chaque personne gère ses clés dans _Mes seconds facteurs_, en cliquant sur son nom en haut de la console. Elle doit s'être connectée depuis moins de 15 minutes.
+* L'ajout et le retrait sont inscrits au journal d'audit, et la personne reçoit un courriel à son adresse.
+* Dix clés au plus par compte. Drydock garde la clé publique et un compteur, jamais de secret.
+* Une clé n'est valable que pour l'adresse de ce Drydock : une page imitée n'en obtient rien. Une clé dont le compteur recule est refusée, car elle a peut-être été copiée.
+* L'application TOTP reste enregistrée. Une clé perdue se règle par une réinitialisation, qui efface aussi toutes les clés du compte : enregistrez-en deux, ou gardez l'application à portée.
+* Les comptes de l'authentification unique ne sont pas concernés : leur second facteur relève du fournisseur d'identité.
+
+Les navigateurs n'acceptent les clés que sur un nom de domaine : quand l'adresse publique de Drydock est une adresse IP, la page l'indique et seul le code TOTP est proposé.
+
+À la connexion, après le mot de passe, Drydock propose la clé si le compte en a une ; la personne peut revenir au code TOTP.
+
+image::sign-in-key.png[La page de connexion à l'étape du second facteur, avec la clé de sécurité]
+
+Dans la liste des comptes internes, l'administrateur voit le nombre de clés de chaque compte.
+
+[#sessions]
+== Durées de session
+
+image::sessions.png[La zone Sessions et protections : durées modifiées, prêtes à être proposées]
+
+Deux durées valent pour toutes les méthodes :
+
+* la durée maximale d'une session, de 1 à 12 heures, 8 par défaut : au-delà, la personne se reconnecte, même si elle est active ;
+* la fermeture après inactivité, de 5 à 120 minutes, 30 par défaut.
+
+Les bornes sont vérifiées par l'interface, le serveur et la base de données. Raccourcir la durée maximale raccourcit aussi les sessions ouvertes ; la nouvelle inactivité s'applique tout de suite à toutes.
+Le changement suit le circuit habituel : connexion récente, quatre yeux, avis de sécurité.
+Les autres valeurs de la zone (authentification récente, blocage après échecs, second facteur) sont des planchers fixes.
+
+== Accès de secours
+
+Si plus personne ne peut se connecter, un administrateur du serveur lance, avec l'environnement du service :
+
+[source,shell]
+----
+drydock auth recover -user admin -name "Administrateur de secours"
+----
+
+La commande :
+
+* active les comptes internes ;
+* fait du compte un administrateur, en effaçant ses identifiants s'il existait ;
+* affiche un lien d'inscription valable 24 heures.
+
+Son usage est inscrit au journal d'audit. C'est aussi la façon de créer le premier administrateur d'une instance sans fournisseur d'identité.

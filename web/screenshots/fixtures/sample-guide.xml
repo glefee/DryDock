@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sample content for the screenshots of the documentation. Not a hardening guide. -->
+<xccdf-1.2:Benchmark xmlns:xccdf-1.2="http://checklists.nist.gov/xccdf/1.2" id="xccdf_org.drydock.sample_benchmark_LINUX" resolved="true" xml:lang="en-US">
+  <xccdf-1.2:status date="2026-11-28">draft</xccdf-1.2:status>
+  <xccdf-1.2:title>Linux hardening guide (documentation sample)</xccdf-1.2:title>
+  <xccdf-1.2:version>0.1</xccdf-1.2:version>
+  <xccdf-1.2:Profile id="xccdf_org.drydock.sample_profile_minimal">
+    <xccdf-1.2:title>BP-028 minimal (sample)</xccdf-1.2:title>
+    <xccdf-1.2:description>A few rules in the spirit of the ANSSI BP-028 minimal level, to illustrate the documentation.</xccdf-1.2:description>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_sshd_disable_root_login" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_accounts_password_minlen_login_defs" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_package_sudo_installed" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_sudo_remove_nopasswd" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_ensure_gpgcheck_globally_activated" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_security_patches_up_to_date" selected="true"/>
+  </xccdf-1.2:Profile>
+  <xccdf-1.2:Profile id="xccdf_org.drydock.sample_profile_intermediary">
+    <xccdf-1.2:title>BP-028 intermediary (sample)</xccdf-1.2:title>
+    <xccdf-1.2:description>A few rules in the spirit of the ANSSI BP-028 intermediary level, to illustrate the documentation.</xccdf-1.2:description>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_sshd_disable_root_login" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_accounts_password_minlen_login_defs" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_package_sudo_installed" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_sudo_remove_nopasswd" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_ensure_gpgcheck_globally_activated" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_security_patches_up_to_date" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_file_permissions_etc_shadow" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_no_empty_passwords" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_service_auditd_enabled" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_sysctl_kernel_dmesg_restrict" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_partition_for_tmp" selected="true"/>
+    <xccdf-1.2:select idref="xccdf_org.drydock.sample_rule_aide_build_database" selected="true"/>
+  </xccdf-1.2:Profile>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_sshd_disable_root_login" severity="high">
+    <xccdf-1.2:title>Disable SSH Root Login</xccdf-1.2:title>
+    <xccdf-1.2:description>The root user should never be allowed to login to a system directly over a network. Set PermitRootLogin no in /etc/ssh/sshd_config.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>Even though the communications channel may be encrypted, an additional layer of security is gained by extending the policy of not logging directly on as root.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: Disable SSH Root Login
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: (?i)^\s*PermitRootLogin\s+
+    line: PermitRootLogin no
+    validate: /usr/sbin/sshd -t -f %s</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_accounts_password_minlen_login_defs" severity="medium">
+    <xccdf-1.2:title>Set Password Minimum Length in login.defs</xccdf-1.2:title>
+    <xccdf-1.2:description>Set PASS_MIN_LEN in /etc/login.defs to the minimum length required by the site policy.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>Requiring a minimum password length makes password cracking attacks more difficult.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: Set Password Minimum Length
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: ^PASS_MIN_LEN
+    line: PASS_MIN_LEN 15</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_package_sudo_installed" severity="medium">
+    <xccdf-1.2:title>Install sudo Package</xccdf-1.2:title>
+    <xccdf-1.2:description>The sudo package can be installed with: dnf install sudo</xccdf-1.2:description>
+    <xccdf-1.2:rationale>sudo allows administrators to delegate limited root privileges and logs each command.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: sample</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_sudo_remove_nopasswd" severity="medium">
+    <xccdf-1.2:title>Ensure Users Re-Authenticate for Privilege Escalation - sudo NOPASSWD</xccdf-1.2:title>
+    <xccdf-1.2:description>Remove any occurrence of NOPASSWD in /etc/sudoers and /etc/sudoers.d.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>Without re-authentication, users may access resources or perform tasks for which they do not have authorization.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_ensure_gpgcheck_globally_activated" severity="high">
+    <xccdf-1.2:title>Ensure gpgcheck Enabled In Main dnf Configuration</xccdf-1.2:title>
+    <xccdf-1.2:description>The gpgcheck option controls whether RPM packages' signatures are always checked prior to installation.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>Changes to software components can have significant effects on the overall security of the operating system.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: sample</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_security_patches_up_to_date" severity="medium">
+    <xccdf-1.2:title>Ensure Software Patches Installed</xccdf-1.2:title>
+    <xccdf-1.2:description>If the system is joined to a repository, run dnf update to install all available security updates.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>Installing software updates is a fundamental mitigation against the exploitation of publicly-known vulnerabilities.</xccdf-1.2:rationale>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_file_permissions_etc_shadow" severity="medium">
+    <xccdf-1.2:title>Verify Permissions on shadow File</xccdf-1.2:title>
+    <xccdf-1.2:description>To properly set the permissions of /etc/shadow, run: chmod 0000 /etc/shadow</xccdf-1.2:description>
+    <xccdf-1.2:rationale>The /etc/shadow file contains the list of local system accounts and stores password hashes.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: sample</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_no_empty_passwords" severity="high">
+    <xccdf-1.2:title>Prevent Login to Accounts With Empty Password</xccdf-1.2:title>
+    <xccdf-1.2:description>Remove any instances of the nullok option in the PAM configuration.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>If an account has an empty password, anyone could log in and run commands with the privileges of that account.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: sample</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_service_auditd_enabled" severity="medium">
+    <xccdf-1.2:title>Enable auditd Service</xccdf-1.2:title>
+    <xccdf-1.2:description>The auditd service is an essential userspace component of the Linux Auditing System.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>Without establishing what type of events occurred, it would be difficult to investigate a security incident.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: sample</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_sysctl_kernel_dmesg_restrict" severity="low">
+    <xccdf-1.2:title>Restrict Access to Kernel Message Buffer</xccdf-1.2:title>
+    <xccdf-1.2:description>Set kernel.dmesg_restrict = 1 with sysctl and in /etc/sysctl.d.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>Unprivileged access to the kernel message buffer could expose sensitive kernel address information.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: sample</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_partition_for_tmp" severity="low">
+    <xccdf-1.2:title>Ensure /tmp Located On Separate Partition</xccdf-1.2:title>
+    <xccdf-1.2:description>The /tmp directory is a world-writable directory used for temporary file storage. Ensure it has its own partition or logical volume at installation time.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>The /tmp partition is used as temporary storage by many programs. Placing /tmp in its own partition enables mount options that restrict it.</xccdf-1.2:rationale>
+  </xccdf-1.2:Rule>
+  <xccdf-1.2:Rule selected="false" id="xccdf_org.drydock.sample_rule_aide_build_database" severity="medium">
+    <xccdf-1.2:title>Build and Test AIDE Database</xccdf-1.2:title>
+    <xccdf-1.2:description>Run aide --init to generate a new database, then move it to the location AIDE reads.</xccdf-1.2:description>
+    <xccdf-1.2:rationale>For AIDE to be effective, an initial database of known-good information about files must be captured.</xccdf-1.2:rationale>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:sh">true</xccdf-1.2:fix>
+    <xccdf-1.2:fix system="urn:xccdf:fix:script:ansible">- name: sample</xccdf-1.2:fix>
+  </xccdf-1.2:Rule>
+</xccdf-1.2:Benchmark>

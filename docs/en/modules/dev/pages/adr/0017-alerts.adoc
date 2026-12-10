@@ -1,0 +1,36 @@
+= ADR 17 — Alerts: an outbox in the database, signed webhooks, PDF reports
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-12-08
+
+== Context
+
+Alerts take information out of Drydock towards services it does not control: a mail server, a chat tool.
+A delivery may fail, a message must go out once only, and a badly chosen webhook address must not turn Drydock into a relay into the internal network.
+
+== Decision
+
+Delivery::
+* What was told is recorded per rule (`alert_seen`) in the same transaction as the queued message: a server restart neither loses nor repeats an alert.
+* The queue (`notifications`) is served by the server itself, with `FOR UPDATE SKIP LOCKED`; five attempts at doubling intervals, then a give-up visible in the delivery log.
+* When created, a rule takes the state of the moment as already told.
+
+Mail::
+* The SMTP client of the Go standard library; STARTTLS required, encoded headers, quoted-printable body.
+
+Webhooks::
+* JSON body signed by HMAC-SHA256 with a 256-bit secret of the channel, encrypted at rest and shown once.
+* Link-local and multicast addresses are always refused; private, shared and loopback addresses are too, unless an administrator allows them in the settings. The check applies to the resolved address, when connecting, and no redirection is followed.
+
+PDF::
+* The server writes the PDF with `github.com/signintech/gopdf` (MIT, maintained, two small dependencies), with the fonts of the interface embedded (Archivo and JetBrains Mono, OFL licence). `go-pdf/fpdf` is archived, and `maroto` depends on it; a headless browser on the server would have widened the attack surface.
+* A first version went through the browser's print; it was set aside: the rendering depended on the workstation, and the document had neither page numbers nor repeated headers.
+
+Metrics::
+* Written in the Prometheus text format without a client library: a few gauges computed by a query at each read.
+
+== Consequences
+
+* One new dependency on the server side, for the PDF, and 640 KiB of fonts in the binary.
+* An administrator can have fleet data sent to any HTTPS address: that is an administrator right, recorded in the audit log.

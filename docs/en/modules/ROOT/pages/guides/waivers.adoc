@@ -1,0 +1,64 @@
+= Waive a rule and follow drift
+
+A waiver is an accepted gap: a failed rule you choose not to fix, for a written reason and until a given date.
+The rule stays visible in reports, marked _Waived_, and leaves the score.
+
+== Request a waiver
+
+In the report of a machine, open a failed rule and fill in _Request a waiver_.
+The request requires the operator role.
+
+image::waiver-request.png[The waiver request, below the detail of a failed rule]
+
+[cols="1,3"]
+|===
+|Field |Rule
+
+|Justification
+|Mandatory, 10 characters at least. Write why the gap is accepted and what compensates for it.
+
+|Expiry
+|Mandatory, in the future, one year away at most. A waiver is reviewed at least once a year.
+
+|Scope
+|This machine, or one of its groups. A group waiver covers every machine of the group, present and future.
+|===
+
+The interface and the API apply the same rules: a request without a justification or without an expiry is refused.
+
+== Approve
+
+A request changes nothing until it is approved.
+Approval happens in _Compliance_, in the _Waivers_ zone, by an administrator *other than the author of the request*.
+
+image::waivers.png[The list of waivers and their state]
+
+An administrator therefore cannot grant themselves a waiver alone: it takes two people.
+The author and the approver are recorded on the waiver and in the audit log.
+
+An administrator, or the author, can reject a request or end a waiver in force.
+
+== Effect on reports
+
+Waivers apply as of today, on every report of the machine:
+
+* a waived rule is counted apart, neither passed nor failed, and leaves the score the way a rule that does not apply would;
+* the report shows its justification, its expiry and its approver;
+* the OpenSCAP score, without waivers, remains shown below the score;
+* at expiry, or as soon as the waiver is ended, the rule shows as failed again, without a new evaluation.
+
+A waiver only covers a failed rule.
+It is tied to a baseline: loading a new version of the baseline requires requesting the waivers again.
+
+== Follow drift
+
+Each report is compared with the previous one of the same machine for the same profile.
+Drydock gives the number of regressions, rules that passed and no longer do, and of fixes; a regressed rule is tagged in the list.
+
+The number of regressions is written to the audit log with each evaluation.
+
+== Not supported yet
+
+* Email alerts on a regression or when an expiry approaches: they come with notifications.
+* The score curve over time and the comparison of two arbitrary reports.
+* Tailoring files.

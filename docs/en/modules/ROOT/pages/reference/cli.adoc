@@ -1,0 +1,8 @@
+= Command line
+
+The `drydock` binary is both the server and its command-line client.
+The text below is what `drydock help` prints; it is taken from the binary at each build.
+
+include::partial$cli-usage.adoc[]
+
+NOTE: The command line is in English.

@@ -1,0 +1,42 @@
+= Mettre à jour
+
+Une mise à jour remplace l'image, puis Drydock met son schéma à jour seul au démarrage.
+
+== Avant
+
+. Lisez les notes de la version : elles signalent tout changement de configuration.
+. Vérifiez la signature de la nouvelle image, comme à l'installation (xref:operations/install.adoc#_vérifier_ce_que_vous_installez[Vérifier ce que vous installez]).
+. Sauvegardez la base (xref:operations/backup.adoc[]). C'est le seul moyen de revenir en arrière.
+
+== Mettre à jour
+
+. Dans `.env`, remplacez l'empreinte de `DRYDOCK_IMAGE` par celle de la nouvelle version.
+. Redémarrez :
++
+[source,shell]
+----
+docker compose --file compose.yaml up --detach
+----
+. Vérifiez la version et le schéma dans la ligne `drydock started` du journal, ou avec `drydock status`.
+
+Les migrations du schéma s'appliquent une à une, chacune dans sa transaction, sous un verrou : deux instances qui démarrent ensemble ne les appliquent pas deux fois.
+Une migration en échec arrête le démarrage et laisse la base à la dernière migration réussie.
+
+== Revenir en arrière
+
+Les migrations ne se défont pas.
+Une version plus ancienne refuse de démarrer sur une base qu'une version plus récente a mise à jour, plutôt que de la lire de travers.
+
+Pour revenir à la version précédente :
+
+. arrêtez Drydock ;
+. restaurez la sauvegarde faite avant la mise à jour ;
+. remettez l'empreinte de l'ancienne image dans `.env` et redémarrez.
+
+Les changements faits entre-temps sont perdus.
+
+== PostgreSQL
+
+Le fichier `compose.yaml` d'une version désigne l'image de PostgreSQL qu'elle a été testée avec.
+Une mise à jour mineure de PostgreSQL (18.7 vers 18.8) se fait en changeant l'image.
+Une mise à jour majeure (18 vers 19) demande une sauvegarde avec `pg_dump` et une restauration dans une base neuve : suivez la documentation de PostgreSQL.

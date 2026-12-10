@@ -1,0 +1,33 @@
+= ADR 25 — Security keys: a second factor beside TOTP
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-12-10
+
+== Context
+
+A TOTP code can be copied: an imitation page can ask for it and replay it within 30 seconds.
+A FIDO2 key signs a challenge bound to the address of the site, which stops phishing.
+Local and directory accounts have their second factor in Drydock; single sign-on accounts have it at the identity provider.
+
+== Decision
+
+* WebAuthn, with the `go-webauthn/webauthn` library. The relying party identifier is the host of the public address; without a domain name (an IP address), keys are disabled and the page says so.
+* Second factor only, never without a password: the key replaces the TOTP code after the password step, in the same two-step challenge. No resident key, no user verification required, no attestation.
+* Local and directory accounts only. The person adds their keys themselves, after a sign-in less than 15 minutes old, without four eyes; adding and removing go to the audit log and send an email to the person.
+* The state of each ceremony is kept in the database, single use, 5 minutes. Keys already recorded are excluded from registration. At most ten keys per account.
+* A signature counter that does not move is refused. A failure counts as a wrong code in the account lockout.
+* TOTP remains mandatory at enrolment. A lost key is handled by a reset, which erases every key.
+
+== Options set aside
+
+* Passwordless sign-in (passkeys, resident keys): it changes the model of the directory and of the lockout; to revisit later.
+* Adding a key with four eyes: the key opens nothing without the password, and the person is warned by email; an approval would add weight without more protection.
+* Self-service removal of a lost key: it would need another way to prove one's identity; a reset by an administrator already provides it.
+* Attestation checks: they need a list of vendors to keep up to date, for little gain here.
+
+== Consequences
+
+* Test benches and the development server must serve Drydock on a domain name: the e2e bench uses `localhost`.
+* A change of public address invalidates every key: they are bound to the former name.
+* The second factor of an account can now be TOTP or a key; the sign-in audit says which (`factor`).

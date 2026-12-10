@@ -1,0 +1,38 @@
+= Drydock
+
+Drydock is a compliance and vulnerability management console for a fleet of Linux machines.
+It runs without an agent: every operation goes through SSH, with a dedicated account and restricted sudo elevation.
+
+== Scope
+
+Inventory::
+Synchronisation from external sources (Ansible inventory, NetBox, OpenNebula, FreeIPA), discovery by scanning an IP range, manual registration.
+Machines are organised by groups and tags.
+
+Compliance::
+OpenSCAP evaluation against a baseline (ANSSI BP-028, for example), report history per machine, drift tracking, waivers with a justification and a date.
+
+Remediation::
+Remote application, machine by machine or rule by rule, with the corresponding Ansible code displayed.
+See xref:remediation.adoc[].
+
+Vulnerabilities::
+Detection of installed software and of Docker or Podman containers, list of unpatched CVEs, prioritisation (EPSS, CISA KEV, vendor feeds), launching of updates, detection of end of life and of required reboots.
+
+Alerts::
+Email and webhooks when a CVE is published for software present in the fleet.
+
+Administration::
+OpenID Connect authentication, API described with OpenAPI, command line.
+
+== Search this documentation
+
+The _Search the documentation_ button, at the top of every page, or Ctrl K, finds the pages that contain every word typed, section by section.
+Accents do not matter.
+
+In the console, the same shortcut opens a palette that searches the pages of Drydock, this documentation and, when an identifier such as `CVE-2024-3094` is typed, the record of that CVE.
+Each person only sees the pages their role opens.
+
+== Second phase
+
+Exposure surface: listening ports, TLS certificate expiry, inventory of local accounts, sudo rules and `authorized_keys`.

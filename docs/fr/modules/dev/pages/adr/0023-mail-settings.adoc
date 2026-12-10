@@ -1,0 +1,36 @@
+= ADR 23 — Messagerie réglée depuis la console, testée avant d'être enregistrée
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-12-10
+
+== Contexte
+
+Le serveur de courrier se réglait seulement par l'environnement du serveur.
+Une petite structure veut le régler depuis l'interface, souvent vers un service d'envoi (Mailjet, Brevo, Amazon SES, Microsoft 365).
+La messagerie porte les alertes et, désormais, les avis de sécurité : la détourner ou la casser fait taire l'alarme.
+Un administrateur seul applique ses changements sans approbation ; il faut que quelqu'un d'autre en soit informé.
+
+== Décision
+
+* SMTP seulement, avec des modèles qui remplissent le serveur, le port et le chiffrement. Pas d'API propre à un fournisseur.
+* STARTTLS ou TLS obligatoires, certificat toujours vérifié. Une autorité interne peut être collée dans la page ; elle ne sert qu'à la messagerie.
+* Le mot de passe est chiffré avec la clé maîtresse (contexte `setting-secret`, partagé avec le mot de passe du compte de service LDAP), compris dans `drydock rekey`, jamais renvoyé par l'API. Sans nouveau mot de passe, l'actuel est gardé.
+* Enregistrer demande un test réussi des mêmes réglages, par le même administrateur, depuis moins de 30 minutes. La preuve, une empreinte des réglages et du mot de passe, est gardée en mémoire et consommée par l'enregistrement.
+* Les changements passent par la table `auth_changes`, comme ceux de l'authentification : authentification récente, quatre yeux dès deux administrateurs. Le mot de passe proposé y voyage chiffré, dans la colonne `sealed`. L'approbateur voit les réglages actuels et proposés ; le mot de passe y figure comme _inchangé_ ou _remplacé_.
+* Une adresse d'avis de sécurité reçoit chaque changement de l'authentification ou de la messagerie, proposé, appliqué ou refusé, en français et en anglais. Quand elle change, l'ancienne est aussi prévenue.
+* Les variables `DRYDOCK_SMTP_*` l'emportent et verrouillent la page ; `DRYDOCK_SMTP_NOTIFY` donne alors l'adresse des avis.
+* Le résultat du test nomme l'étape en échec : serveur, chiffrement, compte, expéditeur, destinataire, remise.
+
+== Options écartées
+
+* API HTTP des fournisseurs : un client par service, pour un gain nul sur SMTP.
+* Option « ne pas vérifier le certificat » : elle finit toujours activée en production.
+* Enregistrement sans test : une messagerie cassée ne se voit qu'au moment où une alerte devait partir.
+* Avis envoyés aux administrateurs eux-mêmes : celui qui abuse de ses droits serait le premier prévenu.
+
+== Conséquences
+
+* Un serveur de courrier joignable depuis l'interface élargit les connexions sortantes à l'hôte qu'un administrateur choisit ; le test est inscrit au journal d'audit.
+* Les preuves de test sont perdues au redémarrage : il suffit de refaire un test.
+* Les avis partent en arrière-plan ; un échec est seulement journalisé, pour ne jamais bloquer un changement.

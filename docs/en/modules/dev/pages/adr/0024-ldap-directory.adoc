@@ -1,0 +1,34 @@
+= ADR 24 — LDAP directory: the directory password, the Drydock second factor
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-12-10
+
+== Context
+
+Many organisations have a directory (Active Directory, OpenLDAP, FreeIPA) but no OpenID Connect provider.
+Asking them to recreate each person as a local account doubles the handling of departures.
+A directory password is often shared with other services: it must not be enough for a tool that changes servers.
+
+== Decision
+
+* The directory is set from the console, through the circuit of authentication changes: a required successful test, four eyes, security notices. The password of the service account is encrypted (context `setting-secret`).
+* LDAPS or StartTLS required, certificate always verified, internal authority allowed. No anonymous bind; an empty password is refused before any exchange, to avoid the unauthenticated bind.
+* The person is looked up by the service account with the escaped user name (`ldap.EscapeFilter`), a single entry allowed, then their password is checked by binding to their DN. Groups are read back with the service account.
+* A person of the directory becomes a Drydock account of issuer `drydock:local` marked `from_directory`, with no stored password. It shares everything else with local accounts: two-step challenge, TOTP, lockout, enrolment links, reset.
+* Enrolling the second factor goes through a link an administrator hands over, and takes the directory password as well. The first sign-in only creates the account, with no free enrolment.
+* The role is read again at each sign-in. Without a group, the role is removed and the sessions closed. Saving or removing the directory closes the sessions it opened.
+* An account locked or blocked by Drydock is not presented to the directory. An unreachable directory gives a distinct error (503), revealing nothing about the account.
+
+== Rejected options
+
+* Enrolling the second factor at the first sign-in: a stolen directory password would be enough to take the account.
+* A second factor delegated to the directory: LDAP has no standard for one.
+* Following the nested groups of Active Directory (`LDAP_MATCHING_RULE_IN_CHAIN`): specific to Active Directory and costly; to revisit if the need is confirmed.
+* Keeping a digest of the directory password to sign in when it does not answer: Drydock would become a copy of the directory to protect.
+
+== Consequences
+
+* Each sign-in through the directory opens a TLS connection and two binds; it lasts as long as the directory takes, 10 seconds at most per operation.
+* The user names of local accounts and of the directory form a single space; a local account hides a person of the directory with the same name.
+* Removing a person from the directory shuts Drydock to them at their next sign-in; their current sessions expire normally, or end with a reset.

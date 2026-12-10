@@ -1,0 +1,36 @@
+{
+  "name": "drydock-web",
+  "description": "Web interface of Drydock.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "generate": "openapi-typescript ../api/openapi.yaml --output src/api/schema.gen.ts",
+    "e2e": "playwright test --project=chromium --project=late",
+    "screenshots": "playwright test --project=screenshots"
+  },
+  "dependencies": {
+    "intl-messageformat": "12.2.1",
+    "vue": "3.5.47",
+    "vue-router": "5.5.3"
+  },
+  "devDependencies": {
+    "@cyclonedx/cyclonedx-npm": "7.0.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.7",
+    "@vitejs/plugin-vue": "6.0.11",
+    "eslint": "10.15.0",
+    "eslint-plugin-vue": "10.12.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.3.14"
+  }
+}

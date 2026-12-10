@@ -1,0 +1,22 @@
+= ADR 4 — The OpenAPI specification is the source of truth
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+Drydock exposes the same functionality through three paths: API, command line, web interface.
+Written separately, they diverge.
+
+== Decision
+
+The API is described in `api/openapi.yaml` before being coded.
+The server types and routes, the command-line client, the web interface client and the API reference in the documentation are generated from this file.
+
+== Consequences
+
+* Everything the web interface does can be done through the API and the command line.
+* An API change is visible and reviewable in a single file.
+* Input validation follows from the schema.
+* The generated code must be reproducible: continuous integration checks that it is up to date.

@@ -1,0 +1,101 @@
+{
+ "schema_version": "1.7.3",
+ "id": "RLSA-2026:0101",
+ "published": "2026-10-01T08:00:00Z",
+ "modified": "2026-10-02T08:00:00Z",
+ "upstream": [
+  "CVE-2026-0001"
+ ],
+ "summary": "Critical: nginx security update",
+ "details": "A request with a crafted header lets a remote attacker run code in the nginx worker.",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://errata.rockylinux.org/RLSA-2026:0101"
+  }
+ ],
+ "affected": [
+  {
+   "package": {
+    "name": "nginx",
+    "ecosystem": "Rocky Linux:9"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1:1.20.1-22.el9_6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "nginx-core",
+    "ecosystem": "Rocky Linux:9"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1:1.20.1-22.el9_6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "nginx",
+    "ecosystem": "Rocky Linux:8"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1:1.14.1-9.module+el8.9.0+1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "name": "nginx",
+    "ecosystem": "Rocky Linux:10"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2:1.26.3-1.el10"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

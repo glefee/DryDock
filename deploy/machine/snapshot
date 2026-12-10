@@ -1,0 +1,60 @@
+#!/bin/sh
+# Drydock snapshot wrapper, for a libvirt hypervisor. Install as
+# /usr/libexec/drydock/snapshot, owner root, mode 0755, and allow it through
+# sudo for the Drydock account only.
+#
+# It creates snapshots and does nothing else: it neither reverts nor deletes
+# one. It only acts on the domains listed, one per line, in
+# /etc/drydock/snapshot-domains: without that file it refuses everything.
+#
+#   snapshot check DOMAIN          tell whether DOMAIN is listed and exists
+#   snapshot create DOMAIN NAME    snapshot DOMAIN under NAME, "drydock-..."
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin
+export PATH
+LC_ALL=C
+export LC_ALL
+
+ALLOWED=/etc/drydock/snapshot-domains
+URI=qemu:///system
+
+die() {
+    echo "drydock-snapshot: $1" >&2
+    exit "${2:-64}"
+}
+
+domain=${2:-}
+case "$domain" in
+"" | -* | *[!A-Za-z0-9._-]*) die "invalid domain" ;;
+esac
+[ "${#domain}" -le 64 ] || die "invalid domain"
+command -v virsh >/dev/null 2>&1 || die "virsh is not installed" 69
+# The list is matched as whole fixed lines: a domain is listed or it is not.
+[ -f "$ALLOWED" ] && grep -qxF -- "$domain" "$ALLOWED" || die "domain not listed in $ALLOWED" 77
+
+case "${1:-}" in
+check)
+    [ "$#" -eq 2 ] || die "usage: snapshot check DOMAIN"
+    virsh -c "$URI" domstate -- "$domain" >/dev/null 2>&1 || die "no such domain" 66
+    echo "drydock-snapshot ok"
+    ;;
+create)
+    [ "$#" -eq 3 ] || die "usage: snapshot create DOMAIN NAME"
+    name=$3
+    case "$name" in
+    drydock-*[!a-z0-9-]* | drydock-) die "invalid snapshot name" ;;
+    drydock-*) ;;
+    *) die "invalid snapshot name" ;;
+    esac
+    [ "${#name}" -le 60 ] || die "invalid snapshot name"
+    virsh -c "$URI" domstate -- "$domain" >/dev/null 2>&1 || die "no such domain" 66
+    logger -t drydock-snapshot -p authpriv.notice "create $name on $domain" || true
+    virsh -c "$URI" snapshot-create-as --domain "$domain" --name "$name" \
+        --description "Taken by Drydock before a remediation" --atomic >/dev/null 2>&1 || die "snapshot failed" 70
+    echo "drydock-snapshot created $name"
+    ;;
+*)
+    die "unknown operation"
+    ;;
+esac

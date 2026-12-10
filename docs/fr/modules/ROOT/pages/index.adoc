@@ -1,0 +1,38 @@
+= Drydock
+
+Drydock est une console de conformité et de gestion des vulnérabilités pour un parc de machines Linux.
+Il fonctionne sans agent : toutes les opérations passent par SSH, avec un compte dédié et une élévation sudo restreinte.
+
+== Périmètre
+
+Inventaire::
+Synchronisation depuis des sources externes (inventaire Ansible, NetBox, OpenNebula, FreeIPA), découverte par scan d'un plan IP, enregistrement manuel.
+Les machines sont organisées par groupes et tags.
+
+Conformité::
+Évaluation OpenSCAP à partir d'une baseline (ANSSI BP-028 par exemple), historique des rapports par machine, suivi de la dérive, dérogations justifiées et datées.
+
+Remédiation::
+Application à distance, machine par machine ou règle par règle, avec affichage du code Ansible correspondant.
+Voir xref:remediation.adoc[].
+
+Vulnérabilités::
+Détection des logiciels installés et des conteneurs Docker ou Podman, liste des CVE non corrigées, priorisation (EPSS, CISA KEV, flux des éditeurs), lancement des mises à jour, détection des fins de vie et des redémarrages requis.
+
+Alertes::
+Courriel et webhooks lorsqu'une CVE est publiée sur un logiciel présent dans le parc.
+
+Administration::
+Authentification OpenID Connect, API décrite en OpenAPI, ligne de commande.
+
+== Chercher dans cette documentation
+
+Le bouton _Rechercher dans la documentation_, en haut de chaque page, ou la combinaison Ctrl K, trouve les pages qui contiennent tous les mots saisis, section par section.
+Les accents ne comptent pas.
+
+Dans la console, le même raccourci ouvre une palette qui cherche à la fois les pages de Drydock, cette documentation et, si l'on saisit un identifiant comme `CVE-2024-3094`, la fiche de cette CVE.
+Chacun n'y voit que les pages que son rôle lui ouvre.
+
+== Seconde phase
+
+Surface d'exposition : ports en écoute, expiration des certificats TLS, inventaire des comptes locaux, des règles sudo et des `authorized_keys`.

@@ -1,0 +1,42 @@
+= ADR 8 — Multilingual and multi-region interface and documentation
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+Drydock is aimed at teams that share neither the same language nor the same conventions for dates, numbers and time zones.
+Making software written in a single language multilingual costs far more than planning for it from the first screen.
+
+== Decision
+
+Interface::
+* No text is hard-coded in the interface code: everything goes through message catalogues, one per language.
+* Messages use the ICU MessageFormat, for plurals and agreement.
+* A regional preference is a BCP 47 tag that combines language and region, for example `fr-FR` or `en-GB`. The language selects the catalogue; the region selects the format of dates and numbers and the first day of the week.
+* Dates are stored in UTC and displayed in the user's time zone.
+* The preference comes from the user's profile, failing that from the browser, failing that English.
+* The layout uses CSS logical properties, to remain compatible with a language written from right to left.
+* Emails, notifications and PDF exports are written in the language of their recipient.
+
+Languages shipped::
+French and English.
+Adding a language means adding a catalogue, without modifying the code.
+
+API, command line and logs::
+In English.
+API errors carry a stable code; it is the interface that translates it.
+
+Documentation::
+* It is maintained in French and in English, in two trees with identical paths, `docs/fr` and `docs/en`.
+* A change updates both languages in the same commit.
+* The build fails if a page exists in one language and not in the other.
+
+== Consequences
+
+* Every text added to the interface has to be written twice.
+* The Playwright tests run in both languages; a key missing from a catalogue makes the tests fail.
+* The documentation screenshots are produced in each language.
+* French and English do not have the same length: screens are designed to absorb the difference.
+* Equivalence of meaning between the two versions of the documentation cannot be checked by a tool; it is a matter of review.

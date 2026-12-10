@@ -1,0 +1,104 @@
+= Architecture
+
+NOTE: This page describes the intended architecture. The server, its database and the shell of the interface exist; each iteration of the xref:plan.adoc[plan] completes the rest.
+
+== Overview
+
+[mermaid,architecture-context]
+....
+%%{init: {"theme": "base", "flowchart": {"htmlLabels": false}, "themeVariables": {"fontSize": "15px", "primaryColor": "#fdfcfa", "primaryTextColor": "#14202b", "primaryBorderColor": "#14202b", "lineColor": "#55616c", "clusterBkg": "#eeede7", "clusterBorder": "#d8d6ce", "edgeLabelBackground": "#fdfcfa"}}}%%
+flowchart LR
+    subgraph users ["Users"]
+        direction TB
+        dsi(["CIO"])
+        ops(["Technical team"])
+    end
+
+    subgraph drydock ["Drydock"]
+        direction TB
+        ui["Web interface"]
+        cli["Command line"]
+        api["API"]
+        workers["Task runner"]
+        db[("PostgreSQL")]
+        ui --> api
+        cli --> api
+        api --> db
+        workers --> db
+    end
+
+    subgraph ext ["External services"]
+        direction TB
+        idp["OpenID provider"]
+        feeds["Public feeds: CVE, EPSS, KEV, end of life"]
+        mail["Mail and webhooks"]
+    end
+
+    parc["Machines"]
+
+    dsi --> ui
+    ops --> ui
+    ops --> cli
+    api --> idp
+    workers --> feeds
+    workers --> mail
+    workers -- "SSH, restricted sudo" --> parc
+....
+
+Drydock ships as a single binary, `drydock`, which contains the API server, the task runner, the web interface and the command line.
+
+API::
+The only entry point.
+The web interface and the command line have no direct access to the database or to the machines.
+
+Task runner::
+The only component that opens SSH connections.
+Evaluations, remediations and collections are tasks persisted in the database, resumed after a restart.
+
+Fleet::
+No agent is installed.
+Each machine exposes a dedicated account and one or two sudo profiles, described in xref:ROOT:security/sudo.adoc[].
+
+== Trust boundaries
+
+Everything that comes from a fleet machine is untrusted data.
+The rules that follow from this are in xref:ROOT:security/threat-model.adoc[].
+
+== Repository layout
+
+[cols="1,3"]
+|===
+|Path |Content
+
+|`api/openapi.yaml`
+|API document, the source of truth.
+
+|`cmd/drydock`
+|Entry point of the binary: server and command line.
+
+|`internal/api`
+|Server interface, client and types generated from the API document.
+
+|`internal/server`
+|Routes, security headers, serving of the web interface.
+
+|`internal/store`
+|PostgreSQL access and schema migrations.
+
+|`internal/webui`
+|Compiled web interface, embedded in the binary.
+
+|`web/`
+|Sources of the web interface (Vue 3, TypeScript) and Playwright tests.
+
+|`deploy/`
+|Compose file to start Drydock and its database.
+
+|`design/mockups`
+|Mock-ups that settled the visual direction.
+
+|`docs/fr`, `docs/en`
+|Antora documentation, in French and in English.
+|===
+
+The structural choices are justified in the xref:adr/index.adoc[architecture decisions].

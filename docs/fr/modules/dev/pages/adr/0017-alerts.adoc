@@ -1,0 +1,36 @@
+= ADR 17 — Alertes : une boîte d'envoi en base, des webhooks signés, des rapports PDF
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-12-08
+
+== Contexte
+
+Les alertes font sortir de l'information de Drydock vers des services qu'il ne maîtrise pas : un serveur de courrier, un outil de discussion.
+Un envoi peut échouer, un message ne doit partir qu'une fois, et une adresse de webhook mal choisie ne doit pas faire de Drydock un relais vers le réseau interne.
+
+== Décision
+
+Envoi::
+* Ce qui a été signalé est noté par règle (`alert_seen`) dans la même transaction que le message mis en file : un redémarrage du serveur ne fait ni perdre ni répéter une alerte.
+* La file (`notifications`) est servie par le serveur lui-même, avec `FOR UPDATE SKIP LOCKED` ; cinq tentatives à intervalles doublés, puis abandon visible dans le journal des envois.
+* À sa création, une règle reprend l'état du moment comme déjà signalé.
+
+Courriel::
+* Le client SMTP de la bibliothèque standard de Go ; STARTTLS exigé, en-têtes encodés, corps en quoted-printable.
+
+Webhooks::
+* Corps JSON signé par HMAC-SHA256 avec un secret de 256 bits propre au canal, chiffré au repos et montré une fois.
+* Les adresses locales au lien et multicast sont toujours refusées ; les adresses privées, partagées et de boucle locale le sont aussi, sauf si un administrateur les autorise dans les réglages. Le contrôle porte sur l'adresse résolue, au moment de la connexion, et aucune redirection n'est suivie.
+
+PDF::
+* Le serveur écrit le PDF avec `github.com/signintech/gopdf` (MIT, maintenue, deux petites dépendances), les polices de l'interface embarquées (Archivo et JetBrains Mono, licence OFL). `go-pdf/fpdf` est archivée, et `maroto` en dépend ; un navigateur sans interface sur le serveur aurait agrandi la surface d'attaque.
+* Une première version passait par l'impression du navigateur ; elle a été écartée : le rendu dépendait du poste, et le document n'avait ni pagination ni en-têtes répétés.
+
+Métriques::
+* Écrites au format texte de Prometheus sans bibliothèque cliente : quelques jauges calculées par une requête à chaque lecture.
+
+== Conséquences
+
+* Une dépendance nouvelle côté serveur, pour le PDF, et 640 Kio de polices dans le binaire.
+* Un administrateur peut faire envoyer des données du parc vers n'importe quelle adresse HTTPS : c'est un droit d'administrateur, tracé dans le journal d'audit.

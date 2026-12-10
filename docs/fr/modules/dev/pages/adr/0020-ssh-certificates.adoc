@@ -1,0 +1,31 @@
+= ADR 20 — Certificats SSH : une autorité dans Drydock, cinq minutes par connexion
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-12-09
+
+== Contexte
+
+Une clé dans `authorized_keys` vaut pour toujours : rien n'indique quand elle a servi pour la dernière fois, et la retirer d'un parc demande de repasser sur chaque machine.
+Les équipes de sécurité attendent des accès à durée limitée, tracés, et révocables en un seul endroit.
+
+== Décision
+
+* Drydock détient une autorité de certification SSH, une paire Ed25519 qu'il génère. La clé privée est chiffrée comme les clés SSH, liée à son enregistrement, et comprise dans le changement de clé maîtresse.
+* Une clé SSH peut _présenter un certificat_. À chaque connexion, Drydock signe alors sa clé publique : valable de une minute avant à cinq minutes après la signature, pour le seul compte de la machine, jamais `root`, avec un numéro de série aléatoire et l'identifiant `drydock machine=<nom> id=<uuid>`.
+* Le certificat n'a aucune extension, sauf `permit-port-forwarding` pour la connexion à un rebond.
+* Sur la machine, `TrustedUserCAKeys` et `AuthorizedPrincipalsFile` restreignent l'autorité au compte dédié.
+* Il y a une seule autorité. La créer et basculer une clé sont réservés aux administrateurs et inscrits au journal d'audit.
+
+== Options écartées
+
+* Signature par Vault ou un HSM : la même interface de signature le permettra ; une autorité interne suffit à démarrer et ne dépend de rien.
+* Certificats longs, signés une fois : on retrouverait le défaut d'une clé permanente.
+* Une autorité par groupe de machines : plus de fichiers à déployer pour un gain faible, `AuthorizedPrincipalsFile` et `from=` bornant déjà l'usage.
+
+== Conséquences
+
+* Une fois les machines passées à l'autorité, retirer la ligne de `authorized_keys` rend la clé seule inutile : un certificat récent est exigé.
+* La clé de l'autorité ouvre toutes les machines qui lui font confiance : elle est protégée comme les clés SSH, et son vol appelle le même traitement, nouvelle autorité et redéploiement de `TrustedUserCAKeys`.
+* Le retrait d'une autorité et la rotation sans coupure ne sont pas encore proposés.
+* Les journaux `sshd` nomment la machine et l'objet de chaque connexion de Drydock.

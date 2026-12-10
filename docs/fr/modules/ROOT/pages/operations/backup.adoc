@@ -1,0 +1,59 @@
+= Sauvegarder et restaurer
+
+Tout l'état de Drydock tient dans sa base PostgreSQL : machines, rapports, journal d'audit, secrets chiffrés.
+Le conteneur de Drydock n'écrit rien sur disque.
+
+Une sauvegarde complète, c'est donc :
+
+. une copie de la base ;
+. la clé maîtresse `DRYDOCK_SECRET_KEY` en vigueur au moment de la copie, gardée *ailleurs* que la copie ;
+. le fichier `.env` et le `compose.yaml`, sans lesquels on ne sait plus quelle version tournait.
+
+Sans la clé, la base se restaure mais les clés SSH, les jetons des sources et les secrets des webhooks sont perdus : il faut les recréer.
+
+== Sauvegarder
+
+[source,shell]
+----
+cd /opt/drydock
+install -d -m 0700 /var/backups/drydock
+docker compose --file compose.yaml exec -T db \
+  pg_dump --username drydock --dbname drydock --format custom \
+  > /var/backups/drydock/drydock-$(date +%Y%m%d-%H%M).dump
+----
+
+La copie est cohérente sans arrêter Drydock.
+Planifiez-la chaque nuit, gardez-en plusieurs générations et copiez-les hors de l'hôte.
+Les fichiers de sauvegarde contiennent les secrets chiffrés, les adresses des machines et le journal d'audit : protégez-les comme la base elle-même.
+
+== Restaurer
+
+. Arrêtez Drydock, en laissant la base démarrée :
++
+[source,shell]
+----
+docker compose --file compose.yaml stop drydock
+----
+. Restaurez la copie :
++
+[source,shell]
+----
+docker compose --file compose.yaml exec -T db \
+  pg_restore --username drydock --dbname drydock --clean --if-exists --no-owner \
+  < /var/backups/drydock/drydock-20261208-0200.dump
+----
+. Vérifiez que `.env` porte la clé maîtresse en vigueur au moment de la copie, et la même version de Drydock, ou une plus récente.
+. Redémarrez Drydock, puis vérifiez la chaîne du journal d'audit :
++
+[source,shell]
+----
+docker compose --file compose.yaml start drydock
+drydock audit verify
+----
+
+Une version de Drydock plus ancienne que celle qui a écrit la base refuse de démarrer sur elle, avec un message qui le dit : restaurez avec la même version ou une plus récente.
+
+== Éprouver la sauvegarde
+
+Une sauvegarde jamais restaurée n'est pas une sauvegarde.
+Chaque trimestre, restaurez la dernière copie sur une instance de test, avec sa clé, et vérifiez qu'une machine se teste : c'est la preuve que la clé SSH se déchiffre.

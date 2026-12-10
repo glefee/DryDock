@@ -1,0 +1,71 @@
+# Usage:
+#   export DRYDOCK_DB_PASSWORD="$(openssl rand -hex 24)"
+#   export DRYDOCK_SECRET_KEY="$(openssl rand -base64 32)"   # keep it: it decrypts the SSH keys
+#   export DRYDOCK_PUBLIC_URL=... DRYDOCK_OIDC_ISSUER=... DRYDOCK_OIDC_CLIENT_ID=...
+#   export DRYDOCK_OIDC_CLIENT_SECRET=... DRYDOCK_ADMIN_GROUPS=...
+#   docker compose --file deploy/compose.yaml up --detach
+#
+# Published on the loopback interface only: put a TLS reverse proxy in front.
+name: drydock
+
+services:
+  db:
+    image: docker.io/library/postgres:18.7-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: drydock
+      POSTGRES_DB: drydock
+      POSTGRES_PASSWORD: ${DRYDOCK_DB_PASSWORD:?set DRYDOCK_DB_PASSWORD to a random hexadecimal string}
+    volumes:
+      - db-data:/var/lib/postgresql
+    networks: [internal]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "drydock", "--dbname", "drydock"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  drydock:
+    image: ${DRYDOCK_IMAGE:-drydock:latest}
+    build:
+      context: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DRYDOCK_DATABASE_URL: postgres://drydock:${DRYDOCK_DB_PASSWORD}@db:5432/drydock?sslmode=disable
+      DRYDOCK_PUBLIC_URL: ${DRYDOCK_PUBLIC_URL:?set DRYDOCK_PUBLIC_URL to the https address of Drydock}
+      DRYDOCK_SECRET_KEY: ${DRYDOCK_SECRET_KEY:?set DRYDOCK_SECRET_KEY, see the usage above}
+      DRYDOCK_SECRET_KEY_PREVIOUS: ${DRYDOCK_SECRET_KEY_PREVIOUS:-}
+      DRYDOCK_OIDC_ISSUER: ${DRYDOCK_OIDC_ISSUER:?set DRYDOCK_OIDC_ISSUER}
+      DRYDOCK_OIDC_CLIENT_ID: ${DRYDOCK_OIDC_CLIENT_ID:?set DRYDOCK_OIDC_CLIENT_ID}
+      DRYDOCK_OIDC_CLIENT_SECRET: ${DRYDOCK_OIDC_CLIENT_SECRET:?set DRYDOCK_OIDC_CLIENT_SECRET}
+      DRYDOCK_ADMIN_GROUPS: ${DRYDOCK_ADMIN_GROUPS:?set DRYDOCK_ADMIN_GROUPS}
+      DRYDOCK_OPERATOR_GROUPS: ${DRYDOCK_OPERATOR_GROUPS:-}
+      DRYDOCK_VIEWER_GROUPS: ${DRYDOCK_VIEWER_GROUPS:-}
+      DRYDOCK_SCAN_NETWORKS: ${DRYDOCK_SCAN_NETWORKS:-}
+      DRYDOCK_TRUSTED_PROXIES: ${DRYDOCK_TRUSTED_PROXIES:-}
+    ports:
+      - "127.0.0.1:${DRYDOCK_PORT:-8443}:8443"
+    networks: [internal]
+    read_only: true
+    # The vulnerability feeds are downloaded here before they are read.
+    tmpfs:
+      - /tmp:size=1100m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # An identity provider, mail server or webhook signed by an internal
+    # authority: copy the trust store of the host next to this file, see the
+    # installation guide, and mount the copy.
+    # volumes:
+    #   - ./ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro,Z
+
+volumes:
+  db-data:
+
+networks:
+  internal:

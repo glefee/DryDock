@@ -1,0 +1,20 @@
+= ADR 1 — Architecture decisions are recorded
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+Drydock is a security tool: its design choices must be justifiable to an auditor or a new contributor, long after they were made.
+
+== Decision
+
+Every structural choice is recorded in a decision record, in the repository documentation.
+A choice is structural when it is costly to undo: language, storage, protocol, major dependency, security rule.
+
+== Consequences
+
+* The "why" stays available next to the code, versioned with it.
+* A decision is not changed silently: the record that replaces it must be written.
+* Each decision costs one page to write.

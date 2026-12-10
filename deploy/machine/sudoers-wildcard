@@ -1,0 +1,17 @@
+# Drydock sudo rules for sudo older than 1.9.10, which has no regular
+# expressions: a trailing * also matches extra arguments, which the scripts
+# then refuse. Install in place of "sudoers", as /etc/sudoers.d/drydock.
+
+Defaults:drydock !requiretty, use_pty, env_reset, umask=0077, secure_path="/usr/sbin:/usr/bin"
+
+# Audit profile, on every machine Drydock evaluates.
+Cmnd_Alias DRYDOCK_AUDIT = /usr/libexec/drydock/audit version, /usr/libexec/drydock/audit software, /usr/libexec/drydock/audit evaluate *
+drydock ALL=(root) NOPASSWD:EXEC: DRYDOCK_AUDIT
+
+# Remediation profile, only where remote remediation is accepted.
+Cmnd_Alias DRYDOCK_REMEDIATE = /usr/libexec/drydock/remediate version, /usr/libexec/drydock/remediate check *, /usr/libexec/drydock/remediate apply *
+drydock ALL=(root) NOPASSWD:EXEC: DRYDOCK_REMEDIATE
+
+# Snapshot profile, only on a libvirt host.
+Cmnd_Alias DRYDOCK_SNAPSHOT = /usr/libexec/drydock/snapshot check *, /usr/libexec/drydock/snapshot create *
+drydock ALL=(root) NOPASSWD:EXEC: DRYDOCK_SNAPSHOT

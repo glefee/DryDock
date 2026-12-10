@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write # the GitHub release
+      packages: write # the image on ghcr.io
+      id-token: write # keyless Sigstore signatures
+    env:
+      VERSION: ${{ github.ref_name }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/drydock
+    services:
+      mermaid:
+        image: yuzutech/kroki-mermaid@sha256:8f9b9f2908663bf9881e2321b0638a07eb8cc9beb3a18085f32723c273acaac9
+      kroki:
+        image: yuzutech/kroki@sha256:1a02c19832a8f5a0f9d76683662d16e16b3158656c2bfcb452dd9c49cab5b91c
+        env:
+          KROKI_MERMAID_HOST: mermaid
+        ports: ["127.0.0.1:8000:8000"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Check the code
+        run: make check
+
+      - name: Build the binaries, SBOMs and checksums
+        run: make release VERSION="$VERSION"
+
+      - name: Sign the checksums
+        run: make release-sign VERSION="$VERSION"
+
+      - name: Build and push the image for amd64 and arm64
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          mkdir -p build && docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION="$VERSION" \
+            --provenance=false --tag "$IMAGE:$VERSION" --metadata-file build/image.json --push .
+          echo "IMAGE_REF=$IMAGE@$(jq -r '."containerimage.digest"' build/image.json)" >> "$GITHUB_ENV"
+
+      - name: Sign the image and attest its SBOM
+        run: make image-sign IMAGE_REF="$IMAGE_REF" VERSION="$VERSION"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Image: \`$IMAGE_REF\`"
+            echo
+            echo "Verify the files and the image as described in the installation guide."
+          } > build/notes.md
+          gh release create "$VERSION" dist/* --verify-tag --title "Drydock $VERSION" --notes-file build/notes.md

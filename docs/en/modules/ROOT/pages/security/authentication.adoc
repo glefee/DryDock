@@ -1,0 +1,146 @@
+= Set up authentication
+
+Drydock offers three ways to sign in: the identity provider of the organisation (OpenID Connect), the directory of the organisation (LDAP) and local accounts, kept by Drydock, for a small organisation without a directory.
+The setting lives in _Settings_ → _Authentication_, for administrators only.
+
+image::authentication-pending.png[The Authentication page, with a change waiting for approval]
+
+== Who decides a change
+
+Changing the authentication can lock everyone out. Drydock therefore applies these rules:
+
+* Every change takes an authentication less than 15 minutes old. Otherwise, the page offers to authenticate again.
+* *Four eyes.* As soon as two administrators can sign in, a change is only proposed. It applies when another administrator approves it, and expires without effect after 24 hours. The author may withdraw the proposal, never approve it.
+* *A single administrator.* Nobody can approve: the change applies at once, with the other safeguards. As soon as a second administrator signs in, four eyes apply by themselves.
+* *No lock-out.* A change that would leave no administrator able to sign in is refused, when proposed and when approved. Without an identity provider, local accounts cannot be turned off.
+* Everything is recorded in the audit log: proposal, approval, rejection, successful and failed sign-ins.
+* Every proposal, application or rejection is mailed to the security notices address (see xref:security/mail.adoc[]).
+
+An administrator counts as active with a local account that has a password and a second factor, or when their last sign-in through the identity provider gave them the administrator role.
+
+== OpenID Connect
+
+The provider is set by the environment of the server (see xref:security/access.adoc[]), never from the interface: the page shows it without changing it.
+It is optional. Without it, people sign in with local accounts only.
+
+== LDAP directory
+
+image::ldap.png[The LDAP directory page: settings and a successful test with a real account]
+
+The directory of the organisation (OpenLDAP, Active Directory, FreeIPA) checks the user name and the password; its groups give the role.
+The second factor stays the Drydock one: a person of the directory enrols through a link, like a local account.
+Drydock keeps no user password; only the one of the service account is stored, encrypted with the master key.
+
+It is set in _Settings_ → _Authentication_ → _LDAP directory_:
+
+. Address: `ldaps://` on port 636, or `ldap://` with StartTLS required. Several addresses, separated by spaces, serve as fallbacks. The certificate is always verified; paste the internal authority if the system does not know it.
+. Service account: a read-only account that looks up people and their groups. Anonymous binds are refused.
+. People: the base, the user name attribute (`uid` for OpenLDAP and FreeIPA, `sAMAccountName` for Active Directory) and a filter, for instance to leave out disabled accounts. The user name typed is escaped: it cannot change the filter.
+. Groups: the `memberOf` attribute of the person, or the groups that name them (`member`, `uniqueMember`) under a given base. Nested groups are not followed.
+. Roles: the DN of the group that gives each role. The highest role wins; without a group, no sign-in.
+. Test with a real account: the result shows each stage, the person found, their groups and the role given. Saving takes a successful test of the same settings within 30 minutes.
+
+The change follows the rules of the previous section: recent sign-in, four eyes, security notices.
+
+image::ldap-pending.png[A pending change of the directory: current and proposed settings]
+
+=== First sign-in of a person of the directory
+
+. The person signs in once: their password is checked, and their account appears in the list marked _directory_, without a second factor. The sign-in stops there, with the same message as a wrong password.
+. An administrator issues their enrolment link (_New link_). They can also add the person beforehand: _Add an account_ → _Person of the directory_.
+. On the link page, the person types the directory password, checked against it, then registers their authenticator application.
+
+The link alone is not enough: the directory password is needed as well.
+
+=== What Drydock enforces
+
+* The role is read again at each sign-in. Someone removed from every group loses their role and their sessions at their next sign-in; otherwise their session lasts at most its normal lifetime.
+* Saving or removing the directory closes the sessions it opened.
+* An account blocked or locked by Drydock is not presented to the directory: the lockout of the directory does not run away.
+* A local account and a person of the directory never share a user name: the local account wins.
+* When the directory does not answer, the sign-in says so without revealing anything about the account; local accounts and OpenID Connect stay usable.
+
+== Local accounts
+
+image::authentication-users.png[The local accounts and the enrolment link, shown once]
+
+Drydock neither chooses nor sends a password:
+
+. An administrator creates the account: name, user name and role. With two administrators, the creation waits for another one to approve.
+. Whoever applies the change receives an enrolment link, shown once, and hands it to the person over a safe channel. The link is valid for 24 hours and a single use.
+. There, the person chooses a password and records a second factor in an authenticator app (TOTP). No access is possible before.
+
+image::enroll.png[The enrolment page: password, then second factor]
+
+Passwords follow NIST SP 800-63B:
+
+* at least 14 characters and at most 128, without composition rules;
+* refused when in the list of breached passwords shipped with Drydock (about 25,000 entries from SecLists), or when they hold the user name or the name;
+* hashed with Argon2id (64 MiB, 2 passes), never shown again nor sent by mail.
+
+To sign in, the person enters the user name and password, then the code of the app, or touches their security key (see <<keys>>). A code serves once.
+
+image::sign-in-local.png[The sign-in page with single sign-on and a Drydock account]
+
+Failed attempts are counted per account:
+
+* after 5 failures, the account waits 15 minutes;
+* each new failure doubles the delay, up to 24 hours;
+* an administrator can unlock the account.
+
+One address cannot send more than 20 attempts a minute. The answer is the same for an unknown user name, a wrong password or a locked account, so that it reveals nothing about the accounts.
+
+A forgotten password or a lost phone is handled by a reset, done by an administrator. It erases the password, the second factor and the security keys, ends the sessions, revokes the API tokens and issues a new link.
+
+[#keys]
+== Security keys
+
+image::factors.png[The My second factors page: two security keys and the TOTP app]
+
+A security key (FIDO2, WebAuthn) can replace the TOTP code at sign-in. It remains a second factor: the password, local or from the directory, is always asked first.
+
+* Each person manages their keys in _My second factors_, by clicking their name at the top of the console. They must have signed in less than 15 minutes ago.
+* Adding and removing a key are written to the audit log, and the person receives an email at their address.
+* At most ten keys per account. Drydock keeps the public key and a counter, never a secret.
+* A key is valid only for the address of this Drydock: an imitation page gets nothing from it. A key whose counter goes back is refused, as it may have been copied.
+* The TOTP app stays enrolled. A lost key is handled by a reset, which also erases every key of the account: enrol two, or keep the app at hand.
+* Single sign-on accounts are not concerned: their second factor belongs to the identity provider.
+
+Browsers accept keys on a domain name only: when the public address of Drydock is an IP address, the page says so and only the TOTP code is offered.
+
+At sign-in, after the password, Drydock offers the key if the account has one; the person can switch back to the TOTP code.
+
+image::sign-in-key.png[The sign-in page at the second factor step, with the security key]
+
+In the list of local accounts, the administrator sees how many keys each account has.
+
+[#sessions]
+== Session lifetimes
+
+image::sessions.png[The Sessions and safeguards zone: durations changed, ready to be proposed]
+
+Two durations apply to every method:
+
+* the longest session, 1 to 12 hours, 8 by default: past it, the person signs in again, even when active;
+* the closing after inactivity, 5 to 120 minutes, 30 by default.
+
+The bounds are checked by the interface, the server and the database. Shortening the longest session also shortens the sessions already open; the new inactivity applies to all of them at once.
+The change follows the usual circuit: recent sign-in, four eyes, security notices.
+The other values of the zone (recent authentication, lock after failures, second factor) are fixed floors.
+
+== Recovery access
+
+If nobody can sign in any more, an administrator of the server runs, with the environment of the service:
+
+[source,shell]
+----
+drydock auth recover -user admin -name "Recovery administrator"
+----
+
+The command:
+
+* turns local accounts on;
+* makes the account an administrator, erasing its credentials if it existed;
+* prints an enrolment link valid for 24 hours.
+
+Its use is recorded in the audit log. It is also how the first administrator of an instance without an identity provider is created.

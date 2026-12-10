@@ -1,0 +1,23 @@
+= ADR 7 — The documentation is published in the interface
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+Documentation hosted elsewhere rarely describes the installed version, requires network access that sensitive sites do not have, and breaks the experience with a change of appearance.
+
+== Decision
+
+* The Antora site is built with a Drydock-specific theme, which takes up the visual identity of the interface: same colour, typography and spacing tokens, same light and dark themes, same navigation bar.
+* The site is embedded in the binary and served by Drydock itself, under `/docs`, behind the same authentication.
+* Each screen of the interface links to the documentation page that concerns it.
+
+== Consequences
+
+* The documentation consulted is always that of the installed version, including without Internet access.
+* Style tokens have a single source, shared between the interface and the Antora theme; a change of identity is made in one place.
+* An Antora theme has to be written and maintained; the default theme is only used in the meantime.
+* The build of the binary depends on that of the documentation.
+* Links from the interface to the documentation are checked by the Playwright tests.

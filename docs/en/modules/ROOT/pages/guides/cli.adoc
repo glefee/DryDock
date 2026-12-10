@@ -1,0 +1,51 @@
+= Using the command line
+
+This guide connects the `drydock` command to a Drydock server.
+
+== Before you start
+
+* The `drydock` binary is installed on your workstation.
+* You can sign in to the web interface.
+
+== Steps
+
+. In the interface, open _API tokens_ from your name at the top of the page, and create a token with the lowest role that is enough for your use.
+. Copy the token: it will not be displayed again.
++
+image::api-tokens.png[The token displayed when it is created]
+. Record the server and the token:
++
+[source,console]
+----
+$ drydock login -server https://drydock.example.org
+API token:
+Logged in to https://drydock.example.org as alice@example.org (operator).
+----
++
+The command reads the token from standard input, or from the `DRYDOCK_TOKEN` variable for automated use.
+It checks the token with the server before recording it.
+
+. Check the connection:
++
+[source,console]
+----
+$ drydock status
+server          https://drydock.example.org
+version         v0.2.0
+instance        769fda5f-b2bf-4532-8fab-59ac99dd5173
+schema version  2
+identity        alice@example.org
+role            operator
+----
+
+== Where the token is kept
+
+In your account's configuration file, `~/.config/drydock/config.json` on Linux, readable by you only.
+`drydock` refuses to use it if other accounts can read it.
+
+`drydock logout` erases the token from that file.
+To make it unusable altogether, revoke it in the interface.
+
+== Available commands
+
+See xref:reference/cli.adoc[].

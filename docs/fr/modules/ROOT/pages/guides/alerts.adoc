@@ -1,0 +1,120 @@
+= Être prévenu sans ouvrir la console
+
+Drydock envoie des alertes par courriel ou par webhook :
+
+* quand une vulnérabilité apparaît sur une machine surveillée ;
+* quand une évaluation trouve en échec des règles qui étaient conformes ;
+* chaque semaine, une synthèse de l'état du parc.
+
+La page se trouve dans _Activité_, bouton _Alertes_.
+Tout le monde y lit les règles et le journal des envois ; seuls les administrateurs gèrent les canaux et les règles.
+
+image::alerts.png[La page Alertes : canaux, règles et journal des envois]
+
+== 1. Configurer le serveur de courrier
+
+Sans serveur de courrier, les canaux par courriel n'envoient rien et la page le signale.
+Réglez-le dans _Réglages_ → _Messagerie_, ou par les variables `DRYDOCK_SMTP_*` du serveur : voir xref:security/mail.adoc[].
+
+== 2. Créer un canal
+
+Un canal dit où partent les alertes, et dans quelle langue elles sont écrites.
+
+Courriel::
+Une ou plusieurs adresses. Utilisez _Envoyer un essai_ pour vérifier qu'elles reçoivent.
+
+Webhook::
+Une adresse `https` : un outil de discussion, un gestionnaire d'incidents, un script maison.
+Par défaut, seules les adresses publiques sont admises. Pour un service interne, un administrateur coche _Autoriser les webhooks vers des adresses privées_ dans _Réglages_ → _Sorties réseau_ (lien en haut de page) : les réseaux privés, partagé et la boucle locale deviennent joignables. Les adresses locales au lien, dont celle des métadonnées des clouds, et multicast restent refusées. Le contrôle est refait à chaque envoi, après la résolution du nom : un envoi vers une adresse que le réglage n'admet plus échoue avec _adresse du webhook refusée par les réglages_.
++
+image::settings.png[Les réglages : le menu latéral et la page Sorties réseau]
+À la création, Drydock affiche *une seule fois* le secret de signature : copiez-le dans le service qui reçoit.
++
+Chaque message est un `POST` JSON qui porte deux en-têtes :
++
+* `X-Drydock-Event` : `vulnerability`, `regression`, `digest` ou `test` ;
+* `X-Drydock-Signature` : `sha256=` suivi du HMAC-SHA256 du corps, calculé avec le secret.
++
+Vérifiez la signature avant de traiter le message, en comparant en temps constant :
++
+[source,python]
+----
+import hashlib, hmac
+
+def authentic(secret: bytes, body: bytes, header: str) -> bool:
+    expected = "sha256=" + hmac.new(secret, body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header)
+----
+
+== 3. Créer une règle
+
+Une règle relie un canal à des machines et dit à partir de quand prévenir.
+
+Machines::
+Tout le parc, ou les machines d'un groupe.
+
+Niveau::
+La sévérité la plus basse signalée : _Exploitées seulement_, _Critique et exploitées_, _Haute et plus_, _Moyenne et plus_ ou _Toutes_.
+Une vulnérabilité du catalogue CISA KEV est signalée à tous les niveaux.
+
+Évènements::
+_Nouvelle vulnérabilité_, _Régression de conformité_, _Résumé hebdomadaire_.
+
+Synthèse::
+Le jour, l'heure et le fuseau horaire de la synthèse hebdomadaire ; le lundi à 08:00 dans le fuseau du navigateur par défaut.
+
+À sa création, une règle ne signale pas ce qui est déjà connu : elle commence à partir de l'état du moment.
+Une vulnérabilité n'est signalée qu'une fois par règle, même si elle touche ensuite d'autres machines ; les vulnérabilités dont le risque est accepté ne sont pas signalées.
+
+== Quand les alertes partent
+
+* Après chaque relecture des avis de sécurité et chaque relevé des logiciels d'une machine, pour les vulnérabilités.
+* À la fin de chaque évaluation, pour les régressions.
+* Au jour et à l'heure choisis, chaque semaine, pour la synthèse : nombre de machines, machines à redémarrer, vulnérabilités par sévérité, score de conformité moyen. Le changement d'heure est suivi. Une règle créée après l'heure de la semaine en cours envoie sa première synthèse la semaine suivante.
+
+Un envoi en échec est retenté après 2, 4, 8 puis 16 minutes, puis abandonné.
+Le journal des envois garde chaque message, son état et la dernière erreur.
+
+== Superviser avec Prometheus
+
+`GET /api/v1/metrics` expose l'état du parc au format texte de Prometheus.
+La route demande un jeton d'API, en lecture suffit (voir xref:security/access.adoc[]).
+
+[source,yaml]
+----
+scrape_configs:
+  - job_name: drydock
+    scheme: https
+    metrics_path: /api/v1/metrics
+    authorization:
+      credentials_file: /etc/prometheus/drydock.token
+    static_configs:
+      - targets: ['drydock.exemple.fr']
+----
+
+[cols="2,3"]
+|===
+|Métrique |Sens
+
+|`drydock_machines`, `drydock_machines_unreachable`, `drydock_machines_reboot_required`
+|Machines de l'inventaire, injoignables au dernier contrôle, en attente de redémarrage.
+
+|`+drydock_vulnerabilities{severity}+`, `drydock_vulnerabilities_exploited`
+|Vulnérabilités du parc par sévérité, hors risques acceptés ; celles du catalogue KEV.
+
+|`+drydock_compliance_score{machine,profile}+`
+|Dernier score de conformité de chaque machine, en pourcentage.
+
+|`+drydock_jobs{kind,status}+`
+|Tâches en attente ou en cours.
+
+|`+drydock_feed_age_seconds{feed}+`
+|Âge de la dernière lecture réussie de chaque flux : une valeur qui grandit signale un flux qui ne se lit plus.
+
+|`+drydock_approvals_pending{kind}+`
+|Dérogations et acceptations de risque en attente d'approbation.
+|===
+
+== Limites
+
+* Les alertes portent sur les vulnérabilités et la conformité ; une machine qui devient injoignable n'en déclenche pas. Surveillez-la par `drydock_machines_unreachable`.

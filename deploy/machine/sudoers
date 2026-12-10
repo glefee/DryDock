@@ -1,0 +1,15 @@
+# Drydock sudo rules. Install as /etc/sudoers.d/drydock, owner root, mode 0440,
+# then check with: visudo -c -f /etc/sudoers.d/drydock
+# Needs sudo 1.9.10 or later; use sudoers-wildcard with an older sudo.
+# Keep only the profiles the machine needs: see "SSH access and sudo".
+
+Defaults:drydock !requiretty, use_pty, env_reset, umask=0077, secure_path="/usr/sbin:/usr/bin"
+
+Cmnd_Alias DRYDOCK_AUDIT = /usr/libexec/drydock/audit version, /usr/libexec/drydock/audit software, /usr/libexec/drydock/audit ^evaluate [A-Za-z0-9._][A-Za-z0-9._-]*$
+drydock ALL=(root) NOPASSWD:EXEC: DRYDOCK_AUDIT
+
+Cmnd_Alias DRYDOCK_REMEDIATE = /usr/libexec/drydock/remediate version, /usr/libexec/drydock/remediate ^(check|apply) [0-9a-f]+$
+drydock ALL=(root) NOPASSWD:EXEC: DRYDOCK_REMEDIATE
+
+Cmnd_Alias DRYDOCK_SNAPSHOT = /usr/libexec/drydock/snapshot ^check [A-Za-z0-9._-]+$, /usr/libexec/drydock/snapshot ^create [A-Za-z0-9._-]+ drydock-[a-z0-9-]+$
+drydock ALL=(root) NOPASSWD:EXEC: DRYDOCK_SNAPSHOT

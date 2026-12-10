@@ -1,0 +1,183 @@
+= Fix a failed rule
+
+A remediation applies on a machine the Ansible fix the baseline provides for a rule.
+Drydock shows the code before running it, and runs only that code.
+
+== Before you start
+
+* The machine has the _Remediation_ sudo profile: see xref:security/sudo.adoc[]. Without it, Drydock shows the fixes but can neither simulate nor apply them.
+* `ansible-core` is installed on the machine, with the collections the baseline uses.
+* You have the operator role.
+
+== 1. Read the fix of a rule
+
+In the report of a machine, open a rule.
+The Ansible fix is shown as it would be applied: its variables carry the values of the evaluated profile, for instance the minimum length of a password.
+
+image::rule-fix.png[The Ansible fix of a failed rule, in the detail of the rule]
+
+The Bash fix, when there is one, is shown for information. Drydock never runs it.
+
+== 2. Prepare the remediation
+
+Two buttons prepare a playbook:
+
+* _Prepare the remediation of this rule_, in the detail of a failed rule;
+* _Prepare the remediation of the failed rules_, at the top of the report.
+
+Preparing does not touch the machine.
+Drydock assembles the fixes into a playbook, freezes it and computes its SHA-256 fingerprint.
+
+image::remediation.png[The confirmation screen: status, fingerprint, rules kept and left out, playbook]
+
+These rules are left out of the playbook, and listed as such:
+
+* rules covered by a waiver in force;
+* rules without an Ansible fix.
+
+A remediation is prepared from the latest report of the machine.
+It may be applied for 24 hours.
+
+== 3. Simulate
+
+_Simulate_ runs the playbook in check mode, with differences shown.
+Nothing changes on the machine.
+The output of Ansible appears below the playbook.
+
+Some fixes use commands Ansible cannot simulate: the simulation skips them.
+
+== 4. Apply
+
+Tick the confirmation box, then _Apply_.
+
+* Applying takes an authentication less than 15 minutes old. After that, Drydock sends you to your identity provider, which asks for your password again.
+* An API token cannot apply a remediation.
+* If your installation requires a second person, the one who applies is not the one who prepared.
+
+An evaluation follows every application, successful or not.
+Its report shows the rules fixed and the new score.
+
+== Take a snapshot before applying
+
+If the machine is a virtual machine, Drydock can snapshot it on its host right before each application.
+
+. Register the host in the inventory as a machine, and install the _Snapshot_ sudo profile on it: see xref:security/sudo.adoc[].
+. On the page of the virtual machine, in the _Hypervisor_ zone, an administrator picks the host and types the name of the virtual machine as `virsh list` shows it.
+. Drydock checks at once on the host that this domain exists and is allowed there. Otherwise the link is refused.
+
+image::hypervisor.png[The Hypervisor zone of a virtual machine, linked to its host]
+
+From then on, each application starts with a snapshot named `drydock-…`, shown with the run.
+
+* *If the snapshot fails, nothing is applied.* The remediation fails, with the reason.
+* A simulation takes no snapshot: it changes nothing.
+* Drydock creates snapshots; it can neither revert to one nor delete one. Rolling back and cleaning up are done on the host, with `virsh snapshot-revert` and `virsh snapshot-delete`.
+* Only libvirt is supported for now.
+
+== Fix a whole group
+
+Two entries prepare a remediation for each machine of a group:
+
+* in the detail of a failed rule, _Prepare for the group_: the rule is fixed on the machines of the group where it fails;
+* in _Inventory_ then _Groups_, _Fix the failures_: every failed rule of each machine.
+
+Drydock prepares *one playbook per machine*, from the latest report of each.
+Two machines with the same profile and the same failures get the same playbook, recognisable by its fingerprint; the screen says how many distinct playbooks there are to read.
+
+Machines without a report, or with nothing to fix, are left out and listed.
+
+_Simulate_ and _Apply_ act on every machine of the batch that has the remediation sudo profile.
+Each machine keeps its remediation, its checks and its audit entries: a refusal or a failure on one does not stop the others.
+
+== Write a local fix
+
+Some rules have no Ansible fix in the baseline.
+An administrator can attach a _local fix_ to them: a list of Ansible tasks written for the fleet.
+
+. In a report, open the rule and fill _Propose a local fix_: the code, then a note that says what it does and why it is safe.
+. *Another* administrator reviews it in _Compliance_, in the _Local fixes_ zone, and approves or rejects it. The author cannot approve their own code.
+. Once approved, the fix is shown on the rule and enters remediations like a fix of the baseline. The playbook states its version and its fingerprint.
+
+A local fix runs as `root` on the machines: this is why it takes two administrators.
+
+* The code starts with `-`, holds no tab and is 64 KiB at most. Drydock does not validate the rest: simulate the remediation before applying it.
+* Each change creates a new version, reviewed in turn. The old one stays in force until the new one is approved.
+* A rule the baseline can fix takes no local fix.
+* A local fix is attached to one version of a baseline. Loading a more recent baseline requires proposing it again.
+
+== Update the packages that have a fix
+
+An update is a remediation like any other: Drydock prepares a playbook, freezes it with its fingerprint, simulates it, then applies it with the same safeguards (remediation sudo profile, recent authentication, optional second person, snapshot when the host is known).
+
+It is prepared:
+
+* for a machine, from _Lifecycle_, with _Prepare the update_;
+* for every machine a vulnerability affects, from the page of the vulnerability;
+* for a group, from _Inventory_ then _Groups_, with _Update_.
+
+The playbook only updates the packages *of the machine itself* that a vulnerability with a fix affects, without the vulnerabilities whose risk is accepted.
+A package whose fixed version is already installed but not running, typically a kernel, is not updated: it waits for a reboot, shown in _Lifecycle_.
+Each package moves to the newest version the repositories of the machine offer: `dnf` with `update_only`, `apt` with `only_upgrade`. No package is added.
+The packages of container images are not concerned: an image is rebuilt, not updated in place.
+
+After each application, successful or not, Drydock collects the software of the machine again and computes its vulnerabilities again.
+An update of the kernel then needs a reboot: see xref:guides/lifecycle.adoc[].
+
+== Maintenance windows
+
+An administrator gives maintenance windows to a group, in _Inventory_ then _Groups_: days of the week, a start time, a length and a time zone.
+
+image::maintenance-windows.png[The maintenance windows of a group]
+
+A window may run past midnight.
+
+A machine that belongs to a group with windows is only changed during one of them:
+
+* an application asked for outside a window is refused;
+* an application that was waiting when the window closed fails without running anything.
+
+Simulations, which change nothing, remain possible at any time.
+A machine that belongs to no group with windows may be changed at any time.
+
+== Progressive rollout of a batch
+
+A batch prepared for several machines, remediation or update, is applied in two steps:
+
+. a first machine, alone;
+. once it has succeeded, the others.
+
+If an application of the batch fails, the others wait: fix it, then apply the failed machine again.
+The server enforces the rule; the interface only shows it.
+
+== When the application fails
+
+Drydock shows the output of Ansible and the reason of the failure.
+
+[cols="2,3"]
+|===
+|Message |What to do
+
+|Ansible reported an error
+|Read the output. A fix may assume another: the PAM rules of ComplianceAsCode, for instance, require `authselect` to be enabled first. Fix that rule alone, then prepare a new remediation.
+
+|An Ansible collection is missing on the machine
+|Install the collection named under the _Playbook_ title, for instance `community.general`.
+
+|ansible-core is not installed on the machine
+|Install the `ansible-core` package.
+
+|The remediation script refused the playbook
+|The fingerprint received does not match the playbook. Prepare a new remediation and report the incident.
+|===
+
+A failed application may have changed the machine in part: the report that follows says where it stands.
+An application interrupted by a restart of Drydock is not started again automatically.
+
+== What is recorded
+
+The audit log of Drydock keeps the preparation, each request to simulate or apply with the fingerprint of the playbook, their outcome, and the refusals.
+On the machine, the remediation script writes the fingerprint of every playbook to the system log (`journalctl -t drydock-remediate`).
+
+== Not supported yet
+
+* Remediation from the command line: applying requires an interactive session.

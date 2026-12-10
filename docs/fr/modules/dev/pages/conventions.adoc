@@ -1,0 +1,100 @@
+= Conventions de développement
+
+Ces règles s'appliquent à tout changement.
+Celles qui peuvent être vérifiées par un outil le sont : `make check` doit passer avant tout commit.
+
+== Code Go
+
+Référence::
+Le https://google.github.io/styleguide/go/[Google Go Style Guide] fait foi, complété par https://go.dev/doc/effective_go[Effective Go] et les https://go.dev/wiki/CodeReviewComments[Go Code Review Comments].
+
+Format::
+`gofumpt` et `goimports`, appliqués par `make fmt`.
+Aucune discussion de style en revue : l'outil décide.
+
+Analyse statique::
+`golangci-lint` avec la configuration du dépôt (`.golangci.yml`), qui inclut `staticcheck`, `gosec`, `revive` et `errorlint`.
+Une alerte se corrige ; une exclusion `//nolint` nomme le linter et donne la raison sur la même ligne.
+
+Erreurs::
+* Une erreur est renvoyée, pas journalisée puis ignorée.
+* Le contexte s'ajoute avec `fmt.Errorf("...: %w", err)`.
+* Les messages commencent par une minuscule et ne finissent pas par un point.
+* `panic` est réservé aux erreurs de programmation détectées au démarrage.
+
+Structure::
+* `context.Context` est le premier paramètre de toute fonction qui fait une entrée-sortie.
+* Pas d'état global modifiable.
+* La bibliothèque standard d'abord. Toute nouvelle dépendance se justifie dans la description du changement ; une dépendance structurante fait l'objet d'une xref:adr/index.adoc[décision d'architecture].
+
+== Commentaires
+
+Les commentaires sont en anglais et suivent les https://go.dev/doc/comment[Go Doc Comments].
+
+* Chaque paquet et chaque identifiant exporté a un commentaire de documentation.
+* Ce commentaire est une phrase complète qui commence par le nom de ce qu'il décrit et se termine par un point.
+* Un commentaire dans le corps d'une fonction explique *pourquoi*, jamais *quoi*. Si le code a besoin d'être paraphrasé, il faut le réécrire.
+* Pas de code commenté, pas de journal des modifications dans les fichiers : git s'en charge.
+* Une tâche restante s'écrit `// TODO(#123): ...` avec le numéro du ticket.
+
+[source,go]
+----
+// Fingerprint returns the SHA-256 fingerprint of key in the format
+// printed by ssh-keygen, so operators can compare the two by eye.
+func Fingerprint(key ssh.PublicKey) string {
+----
+
+== Tests
+
+* Chaque changement arrive avec ses tests unitaires, écrits avec le paquet `testing` et sous forme de table quand il y a plusieurs cas.
+* Les entrées hostiles se testent au même titre que les cas nominaux : tout ce qui vient d'une machine du parc ou d'un utilisateur.
+* Les tests ne dépendent ni du réseau ni de l'ordre d'exécution, et passent avec `-race`.
+* Tout écran ajouté ou modifié a un test Playwright qui rejoue le parcours utilisateur.
+
+== Textes de l'interface
+
+* Aucun texte visible par l'utilisateur n'est écrit en dur : il passe par les catalogues de messages, en français et en anglais.
+* Les dates, les nombres et les durées sont formatés selon la région de l'utilisateur, jamais à la main.
+* Les messages d'erreur de l'API, la ligne de commande et les journaux sont en anglais.
+
+Les règles complètes sont dans xref:adr/0008-internationalization.adoc[].
+
+== Sécurité
+
+Les règles de conception sont dans xref:ROOT:security/threat-model.adoc[].
+Un changement qui touche aux accès, aux secrets ou à l'exécution de commandes met cette page à jour dans le même commit.
+
+[#commits]
+== Commits
+
+Les messages suivent https://www.conventionalcommits.org/fr/v1.0.0/[Conventional Commits 1.0] et sont rédigés en anglais.
+
+----
+<type>(<périmètre>): <résumé à l'impératif, 72 caractères au plus, sans point final>
+
+<corps facultatif : pourquoi ce changement, pas comment>
+----
+
+[cols="1,3"]
+|===
+|Type |Usage
+
+|`feat` |Nouvelle fonctionnalité visible par l'utilisateur
+|`fix` |Correction d'un défaut
+|`docs` |Documentation seule
+|`refactor` |Changement de code sans effet fonctionnel
+|`perf` |Amélioration de performance
+|`test` |Ajout ou correction de tests
+|`build` |Outillage de construction, dépendances
+|`ci` |Intégration continue
+|`chore` |Entretien du dépôt
+|`revert` |Annulation d'un commit
+|===
+
+* Un commit porte un seul changement logique et laisse le dépôt dans un état qui passe `make check`.
+* Un changement incompatible se signale par `!` après le type et par un pied de message `BREAKING CHANGE:`.
+* Le hook `commit-msg` vérifie la forme du message ; il s'active avec `make hooks`.
+
+== Versions
+
+Les versions suivent https://semver.org/lang/fr/[SemVer 2.0].

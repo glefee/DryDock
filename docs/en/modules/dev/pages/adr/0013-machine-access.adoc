@@ -1,0 +1,38 @@
+= ADR 13 — Encrypted SSH keys, explicitly verified host key
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+The SSH keys Drydock holds open the whole fleet.
+And an SSH connection is only worth something if one knows who is at the other end.
+
+== Decision
+
+Private keys::
+* Drydock generates the Ed25519 pairs itself; importing an existing key remains possible.
+* A private key is encrypted before it reaches the database, with AES-256-GCM, using a master key supplied by the environment (`DRYDOCK_SECRET_KEY`) and never stored in the database.
+* Each ciphertext is bound to the identifier of its key: copying it to another row makes it undecryptable.
+* No API operation returns a private key.
+
+Host key::
+* No trust on first use: an unknown machine is contacted up to the key exchange, then the connection is closed. Nothing is sent or read until an operator has trusted the fingerprint.
+* The trust decision names the fingerprint the operator read; if the machine presents another one in the meantime, nothing is trusted.
+* A key different from the trusted one blocks the connection. The last known state of the machine is kept.
+* Drydock asks for the type of the trusted key, so that a machine with several host keys always presents the one that was verified.
+
+Account::
+* The `root` account is refused at registration.
+
+Commands::
+* The probe runs constant commands only. What the machine returns is truncated and stripped of control characters.
+
+== Consequences
+
+* A copy of the database without the master key yields no SSH key.
+* Losing the master key makes the SSH keys unusable: it must be backed up apart from the database.
+* Changing the master key requires re-encrypting the keys; the tool to do so remains to be written.
+* Every new machine requires a human verification step. This is intended.
+* Machines reachable only through a jump host go through a machine of the inventory, see xref:adr/0019-jump-hosts.adoc[].

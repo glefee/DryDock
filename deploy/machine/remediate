@@ -1,0 +1,79 @@
+#!/bin/sh
+# Drydock remediation wrapper. Install as /usr/libexec/drydock/remediate, owner
+# root, mode 0755, and allow it through sudo for the Drydock account only, on
+# the machines where remote remediation is accepted.
+#
+# It runs as root the Ansible playbook it receives: whoever may call it may
+# change anything on the machine. Its arguments are checked against a closed
+# list, and every playbook is logged with its fingerprint before it runs.
+#
+#   remediate version          print the wrapper and ansible-core versions
+#   remediate check SHA256     read a gzipped playbook on stdin and simulate it
+#   remediate apply SHA256     read a gzipped playbook on stdin and apply it
+#
+# The output of Ansible goes to stdout, followed by a line
+# "drydock-remediate: status N" where N is the exit status of Ansible.
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin
+export PATH
+LC_ALL=C.UTF-8
+export LC_ALL
+
+PROTOCOL=1
+# Largest playbook accepted, once decompressed.
+MAX_BYTES=8388608
+
+die() {
+    echo "drydock-remediate: $1" >&2
+    exit "${2:-64}"
+}
+
+[ "$(id -u)" -eq 0 ] || die "must run as root"
+
+case "${1:-}" in
+version)
+    [ "$#" -eq 1 ] || die "usage: remediate version"
+    echo "drydock-remediate $PROTOCOL"
+    command -v ansible-playbook >/dev/null 2>&1 || die "ansible-core is not installed" 69
+    ansible-playbook --version | head -n 1
+    ;;
+check | apply)
+    [ "$#" -eq 2 ] || die "usage: remediate $1 SHA256"
+    mode=$1
+    expected=$2
+    case "$expected" in
+    *[!0-9a-f]*) die "invalid fingerprint" ;;
+    esac
+    [ "${#expected}" -eq 64 ] || die "invalid fingerprint"
+    command -v ansible-playbook >/dev/null 2>&1 || die "ansible-core is not installed" 69
+
+    dir=$(mktemp -d /var/tmp/drydock-remediate.XXXXXXXX)
+    trap 'rm -rf -- "$dir"' EXIT
+    trap 'exit 130' HUP INT TERM PIPE
+
+    gzip -dc | head -c "$((MAX_BYTES + 1))" >"$dir/playbook.yml"
+    [ "$(stat -c %s "$dir/playbook.yml")" -le "$MAX_BYTES" ] || die "playbook too large" 65
+    actual=$(sha256sum "$dir/playbook.yml" | cut -d ' ' -f 1)
+    [ "$actual" = "$expected" ] || die "the playbook does not match its fingerprint" 65
+
+    logger -t drydock-remediate -p authpriv.notice "$mode playbook sha256=$actual" || true
+
+    # Nothing of the caller's environment or of a local ansible.cfg applies.
+    : >"$dir/ansible.cfg"
+    cd "$dir"
+    set -- --inventory localhost, --connection local
+    [ "$mode" = apply ] || set -- "$@" --check --diff
+    status=0
+    env -i PATH="$PATH" LC_ALL="$LC_ALL" HOME="$dir" \
+        ANSIBLE_CONFIG="$dir/ansible.cfg" ANSIBLE_LOCAL_TEMP="$dir/tmp" ANSIBLE_REMOTE_TEMP="$dir/tmp" \
+        ANSIBLE_NOCOLOR=1 ANSIBLE_RETRY_FILES_ENABLED=0 \
+        ansible-playbook "$@" "$dir/playbook.yml" </dev/null 2>&1 || status=$?
+
+    logger -t drydock-remediate -p authpriv.notice "$mode playbook sha256=$actual ended with status $status" || true
+    echo "drydock-remediate: status $status"
+    ;;
+*)
+    die "unknown operation"
+    ;;
+esac

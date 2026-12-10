@@ -1,0 +1,42 @@
+= ADR 8 — Interface et documentation multilingues et multirégions
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+Drydock s'adresse à des équipes qui ne partagent ni la même langue ni les mêmes usages de date, de nombre et de fuseau horaire.
+Rendre multilingue un logiciel écrit dans une seule langue coûte bien plus cher que de le prévoir dès le premier écran.
+
+== Décision
+
+Interface::
+* Aucun texte n'est écrit en dur dans le code de l'interface : tout passe par des catalogues de messages, un par langue.
+* Les messages utilisent le format ICU MessageFormat, pour les pluriels et les accords.
+* Une préférence régionale est une étiquette BCP 47 qui combine langue et région, par exemple `fr-FR` ou `en-GB`. La langue choisit le catalogue ; la région choisit le format des dates, des nombres et le premier jour de la semaine.
+* Les dates sont stockées en UTC et affichées dans le fuseau de l'utilisateur.
+* La préférence vient du profil de l'utilisateur, à défaut du navigateur, à défaut de l'anglais.
+* La mise en page utilise les propriétés logiques CSS, pour rester compatible avec une langue écrite de droite à gauche.
+* Les courriels, les notifications et les exports PDF sont rédigés dans la langue de leur destinataire.
+
+Langues livrées::
+Français et anglais.
+Ajouter une langue revient à ajouter un catalogue, sans modifier le code.
+
+API, ligne de commande et journaux::
+En anglais.
+Les erreurs de l'API portent un code stable ; c'est l'interface qui le traduit.
+
+Documentation::
+* Elle est maintenue en français et en anglais, dans deux arborescences aux chemins identiques, `docs/fr` et `docs/en`.
+* Un changement met à jour les deux langues dans le même commit.
+* La construction échoue si une page existe dans une langue et pas dans l'autre.
+
+== Conséquences
+
+* Chaque texte ajouté à l'interface est à écrire deux fois.
+* Les tests Playwright s'exécutent dans les deux langues ; une clé absente d'un catalogue fait échouer les tests.
+* Les captures d'écran de la documentation sont produites dans chaque langue.
+* Le français et l'anglais n'ont pas la même longueur : les écrans sont conçus pour absorber l'écart.
+* L'équivalence de sens entre les deux versions de la documentation ne se vérifie pas par un outil ; elle relève de la relecture.

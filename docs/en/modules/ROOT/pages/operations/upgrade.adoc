@@ -1,0 +1,42 @@
+= Upgrade
+
+An upgrade replaces the image, then Drydock upgrades its schema on its own when it starts.
+
+== Before
+
+. Read the release notes: they flag any change of configuration.
+. Verify the signature of the new image, as at installation (xref:operations/install.adoc#_verify_what_you_install[Verify what you install]).
+. Back up the database (xref:operations/backup.adoc[]). It is the only way back.
+
+== Upgrade
+
+. In `.env`, replace the digest of `DRYDOCK_IMAGE` with that of the new version.
+. Restart:
++
+[source,shell]
+----
+docker compose --file compose.yaml up --detach
+----
+. Check the version and the schema in the `drydock started` line of the log, or with `drydock status`.
+
+Schema migrations apply one by one, each in its transaction, under a lock: two instances starting together do not apply them twice.
+A failed migration stops the start and leaves the database at the last successful migration.
+
+== Go back
+
+Migrations are not undone.
+An older version refuses to start on a database that a newer version upgraded, rather than misreading it.
+
+To go back to the previous version:
+
+. stop Drydock;
+. restore the backup made before the upgrade;
+. put the digest of the old image back into `.env` and restart.
+
+The changes made in between are lost.
+
+== PostgreSQL
+
+The `compose.yaml` file of a release names the PostgreSQL image it was tested with.
+A minor PostgreSQL upgrade (18.7 to 18.8) is done by changing the image.
+A major upgrade (18 to 19) needs a backup with `pg_dump` and a restore into a new database: follow the PostgreSQL documentation.

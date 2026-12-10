@@ -1,0 +1,41 @@
+= ADR 14 — OpenSCAP evaluation through a job queue and a wrapper script
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-28
+
+== Context
+
+An evaluation lasts from a few seconds to several minutes, runs as `root` on the machine and returns several megabytes of XML.
+It can neither fit in an HTTP request, nor rely on what the machine claims.
+
+== Decision
+
+Content::
+* A baseline is a SCAP _source data stream_ loaded by an administrator, kept compressed in the database and identified by its SHA-256 digest. It never changes.
+* On loading, Drydock reads the XCCDF 1.2 benchmark as a stream, with no external entity and no encoding but UTF-8, and bounds every text it keeps. It does not validate the file against the SCAP schemas: OpenSCAP does at evaluation time.
+* For each evaluation, Drydock sends its own copy of the content to the machine. It does not rely on the `scap-security-guide` package found there.
+
+Execution::
+* A single command is run: `sudo -n /usr/libexec/drydock/audit evaluate <profile>`. The wrapper script, shipped in `deploy/machine/audit`, validates the profile, reads the compressed content on its standard input, runs `oscap xccdf eval` and writes the compressed results to its output.
+* The profile identifier is the only argument that varies. It is checked when the baseline is loaded, before it is sent, and by the script.
+* An evaluation requires an approved host key.
+
+Job queue::
+* Jobs are PostgreSQL rows, claimed with `FOR UPDATE SKIP LOCKED`. No message broker.
+* Four jobs at most run at a time; only one per machine waits or runs.
+* At start-up, jobs left "running" go back to the queue, three times at most.
+* A cancellation closes the SSH connection; the result of a cancelled job is dropped.
+
+Results::
+* What a machine answers is untrusted data: size bounded before and after decompression, XCCDF results read as a stream, outcomes limited to the values of the standard, profile compared with the one asked, duplicate rule refused.
+* A failure is reported by a code. Nothing the machine writes reaches the audit log or the interface.
+* Drydock keeps the outcome of each rule and produces its own display; it does not reuse the HTML report of OpenSCAP.
+
+== Consequences
+
+* The whole content travels for each evaluation: about 2 MB compressed for the Rocky Linux 9 guide.
+* Loading a baseline amounts to being able to run checks as `root` on the fleet: the operation is reserved for administrators and traced with the digest of the file.
+* Tailoring files are not supported yet.
+* Without a waiver, the score shown is the one of OpenSCAP. With a waiver, Drydock recomputes the default XCCDF score from the groups and weights of the baseline; this computation gives back the OpenSCAP score on the Rocky Linux 9 guide. Another scoring model declared by a baseline is not supported.
+* A single server instance processes the queue. Several instances would share the jobs without conflict, but a cancellation would only reach the instance that runs the job.

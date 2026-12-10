@@ -1,0 +1,28 @@
+= ADR 5 — Accès SSH sans agent, deux profils sudo
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+Les outils comparables imposent un agent sur chaque machine, ou un accès `root`.
+Un agent est un logiciel de plus à déployer, mettre à jour et auditer.
+Un accès `root` général fait de la console un point de compromission de tout le parc.
+
+== Décision
+
+Drydock agit uniquement par SSH, avec un compte dédié authentifié par clé.
+L'élévation passe par sudo, limitée à des scripts d'enrobage appartenant à `root`, répartis en deux profils :
+
+* *audit*, en lecture seule, sur toutes les machines suivies ;
+* *remédiation*, sur les seules machines où elle est acceptée.
+
+Le détail est dans xref:ROOT:security/sudo.adoc[].
+
+== Conséquences
+
+* Rien ne tourne en permanence sur les machines.
+* Le pouvoir de modifier un système n'est accordé que machine par machine.
+* Les scripts d'enrobage et les règles sudo doivent être déployés sur chaque machine ; ce déploiement est documenté et outillé.
+* Une machine injoignable par SSH n'est pas suivie.

@@ -1,0 +1,112 @@
+= First build
+
+By the end of this page, you will have built Drydock, run its checks, opened the interface in your browser and generated this documentation on your workstation.
+
+== Prerequisites
+
+* Go 1.24 or later; the exact toolchain, pinned in `go.mod`, is downloaded automatically
+* Node.js 22.18 or later, for the web interface and the documentation
+* Podman or Docker, for the local database, the container image and diagram rendering
+* GNU Make
+
+== Build and run
+
+[source,console]
+----
+$ make db-up    # local PostgreSQL, start it once
+$ make devidp   # development identity provider, in a second terminal
+$ make run      # builds the interface and the binary, then starts the server
+----
+
+The server listens on `127.0.0.1:8443`.
+Open http://127.0.0.1:8443/ in a browser and sign in.
+
+The development identity provider asks for no password: it offers four users, one per role and one without a role.
+It listens on the loopback interface only, refuses to start anywhere else and is not part of the container image.
+
+The command line queries the same server, with an API token created in the interface: see xref:ROOT:guides/cli.adoc[].
+
+`make db-up` generates the password of the development database in `.env.dev`, a file ignored by git and readable by you only.
+The database listens on the loopback interface only.
+
+== Test with Keycloak
+
+To check sign-in against a real identity provider, a Keycloak test realm is provided, with one account per role:
+
+[source,console]
+----
+$ make keycloak-up            # Keycloak on http://127.0.0.1:8446, realm imported
+$ make keycloak-info          # addresses, accounts and generated passwords
+$ make run IDP=keycloak
+----
+
+The accounts are described in `deploy/keycloak/README.md`.
+Their password and the client secret are generated in `.env.dev`.
+
+== Run the checks
+
+[source,console]
+----
+$ make check
+----
+
+This command checks the formatting, runs the linters, the Go unit tests with the race detector, the search for known vulnerabilities, then the type check, the lint, the unit tests and the dependency audit of the interface.
+It also checks that the generated code matches the OpenAPI document.
+
+The interface tests drive the real server in a browser:
+
+[source,console]
+----
+$ cd web && npx playwright install chromium   # once
+$ make e2e
+----
+
+The tests of the storage layer run against the local database:
+
+[source,console]
+----
+$ make test-db
+----
+
+== Change the API
+
+The API is changed in `api/openapi.yaml`, then the code derived from it is regenerated:
+
+[source,console]
+----
+$ make generate
+----
+
+== Build the container image
+
+[source,console]
+----
+$ make image
+----
+
+The image holds the binary and the root certificates only.
+`deploy/compose.yaml` starts it with its database.
+
+== Enable the git hooks
+
+[source,console]
+----
+$ make hooks
+----
+
+The hooks check the code formatting before each commit and the form of the message.
+See xref:conventions.adoc#commits[the commit rules].
+
+== Generate the documentation
+
+[source,console]
+----
+$ make kroki-up     # local diagram server, start it once
+$ make docs-embed   # builds the site and embeds it in the next binary
+$ make run          # the documentation is served under http://127.0.0.1:8443/docs
+----
+
+The site is produced in `build/site/fr` and `build/site/en`.
+Antora reads the content from git: only files tracked by git appear in the site.
+
+`make help` lists all available targets.

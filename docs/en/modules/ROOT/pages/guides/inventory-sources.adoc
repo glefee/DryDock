@@ -1,0 +1,72 @@
+= Feeding the inventory from a source
+
+An inventory source is a register Drydock reads to create its machines and keep them up to date: an Ansible inventory, NetBox, OpenNebula or FreeIPA.
+Drydock never writes to it.
+Adding a source takes the administrator role; synchronising takes the operator role.
+
+== 1. Add the source
+
+In _Inventory_ then _Sources_, choose the type and fill in the access.
+
+image::source-form.png[The form that adds a NetBox source]
+
+[cols="1,2,2"]
+|===
+|Type |Access |What is read
+
+|Ansible inventory
+|An INI or YAML file uploaded in the page, or the https address of the raw file in a git forge, with a token if the repository is private.
+|Hosts, groups (parent groups included), `ansible_host`, `ansible_port`.
+
+|NetBox
+|The address of NetBox and a read-only API token. A filter narrows the list, for instance `status=active&tag=linux`.
+|Virtual machines, and physical devices on request. Site, role and cluster become groups; tags and platform become tags.
+
+|OpenNebula
+|The address of the XML-RPC API, an account and its password.
+|Virtual machines that are not terminated. The group becomes a group; labels become tags.
+
+|FreeIPA
+|The address of the server, an account and its password.
+|Enrolled hosts. Host groups become groups.
+|===
+
+The accounts and passwords an Ansible inventory holds (`ansible_user`, `ansible_password`…) are neither read nor kept.
+The machines created receive the SSH key, the account and the port chosen on the source: Drydock always connects with its dedicated account.
+
+The access secret is encrypted and is never shown again.
+Create it read-only in the register.
+If you change the address of the source, Drydock asks for the secret again: it never sends it to an address it was not entered for.
+
+The address must use https.
+If the certificate of the register is signed by a private authority, paste the certificate of that authority; certificate verification cannot be turned off.
+
+== 2. Synchronise
+
+Click _Synchronise_, or choose a frequency to let Drydock do it.
+
+image::sources.png[A synchronised source, with one host in conflict]
+
+At each synchronisation:
+
+* a new host becomes a machine;
+* a machine the source already owns is updated, without a duplicate;
+* a host that has the name or the address of a machine from elsewhere is not imported: the conflict is shown, and it is up to you to rename or archive the machine in place, or to correct the source;
+* a host whose name or address breaks the rules of Drydock is refused and listed.
+
+If the source cannot be reached or refuses the secret, nothing changes: the machines stay as the last successful synchronisation left them, and the failure is shown.
+
+== 3. What belongs to the source
+
+The name, the address, the tags and the groups that come from the source are corrected in the source.
+In Drydock, you can still add your own tags and groups, change the account, the port and the SSH key, and trust the host key as for any machine (see xref:guides/register-machine.adoc[]).
+
+== 4. A machine gone from the source
+
+A machine the source no longer lists is not deleted.
+It is flagged _Missing from its source_, then archived once the delay set on the source has passed (30 days by default, 0 for never).
+If it comes back, the flag is cleared; if it was already archived, it returns with its history.
+
+A machine you archive yourself is not created again by the next synchronisation.
+
+Removing a source does not remove its machines: they become machines registered by hand.

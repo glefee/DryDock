@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the fast checks before a commit is recorded.
+set -eu
+
+exec make --no-print-directory fmt-check vet

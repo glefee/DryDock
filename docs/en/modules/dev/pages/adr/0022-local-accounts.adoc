@@ -1,0 +1,39 @@
+= ADR 22 — Local accounts: a required second factor, four-eyes changes
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-12-10
+
+== Context
+
+Drydock delegated every sign-in to an OpenID Connect provider.
+A small organisation does not always have one, and needs to sign in without a directory.
+A security tool that keeps passwords becomes a target itself: the design must hold against a stolen database, brute force and replay.
+Changing the authentication can lock everyone out, or open a back door if a single administrator account is compromised.
+
+== Decision
+
+* OpenID Connect becomes optional and stays set by the environment; the interface does not change it.
+* Local accounts are users of issuer `drydock:local`. Their role is set in Drydock.
+* Passwords of 14 to 128 characters, without composition rules, checked against a shipped list of breached passwords, the user name and the name. Hashed with Argon2id (64 MiB, 2 passes, 1 thread), at most four computations at once. An unknown user name costs the same computation.
+* A TOTP second factor (RFC 6238) is required. Its secret is sealed like the SSH keys and included in `drydock rekey`. The step of the last accepted code is kept: a code serves once.
+* Two-step sign-in: the password opens a 5-minute challenge, carried by a `SameSite=Strict` cookie. The code closes the challenge and opens the session. Every error of the first step looks the same.
+* Per-account lock after 5 failures, 15 minutes then doubling up to 24 hours. A limit of 20 attempts a minute per address.
+* Drydock neither chooses nor sends a password. A one-time 24-hour link, of which only the hash is stored, serves for enrolment and reset alike. The secret travels in the fragment of the address, never sent to the server in a GET request nor kept in the history.
+* Every change of the authentication goes through the `auth_changes` table. With two active administrators or more, it waits for the approval of someone else than its author, within 24 hours. A single administrator applies it directly. Either way, an authentication less than 15 minutes old is required.
+* A change is first tried in a savepoint of the transaction, and refused if it would leave no active administrator.
+* `drydock auth recover`, on the server, restores a local administrator and prints a link: access to the database already grants every right.
+
+== Rejected options
+
+* Reset by mail: the mailbox would become the weak link.
+* Composition rules and periodic expiry: advised against by NIST SP 800-63B.
+* Querying Have I Been Pwned online: signing in must not depend on an outside service.
+* An optional second factor: a password alone is not enough for a tool that changes servers.
+* Always requiring approval: an instance with one administrator could change nothing any more.
+
+== Consequences
+
+* The `users` table now holds secrets. It is protected like the rest of the database, and the TOTP secret is sealed.
+* `last_role` counts the administrators of the identity provider. An administrator who never signed in does not count.
+* Security keys (WebAuthn) and the LDAP directory come next, on the same circuit of changes.

@@ -1,0 +1,31 @@
+= ADR 19 — Machines de rebond : une machine de l'inventaire, un seul saut
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-12-09
+
+== Contexte
+
+Dans une entreprise, les zones sensibles (DMZ, production, administration) ne s'ouvrent pas en SSH depuis n'importe où : on y entre par un bastion.
+Sans rebond, Drydock ne joint pas ces machines, qui sont souvent les plus critiques.
+
+== Décision
+
+* Le bastion est une machine de l'inventaire, désignée par la machine qui passe par lui. Il hérite de tout ce qui existe déjà : clé SSH chiffrée, clé d'hôte validée par un humain, journal d'audit, et évaluation s'il le faut.
+* Drydock ouvre une connexion SSH vers le bastion, y demande un tunnel TCP (`direct-tcpip`) vers la machine visée, puis ouvre une seconde session SSH dans ce tunnel. Le bastion ne voit que du chiffré et n'exécute aucune commande.
+* La clé d'hôte du bastion doit être validée avant toute connexion à travers lui, et elle est vérifiée à chaque fois.
+* Un seul saut : un bastion se joint directement, et une machine qui sert de rebond n'en a pas. La règle est tenue par la base, dans la même transaction que la modification.
+* Un bastion encore utilisé ne peut pas être archivé.
+* Une erreur sur le bastion (injoignable, refus, clé changée, tunnel refusé) donne l'état _Rebond en échec_, distinct de celui de la machine.
+
+== Options écartées
+
+* Rebonds en chaîne : rares, et chaque saut multiplie les clés d'hôte à suivre. À reconsidérer sur demande.
+* Bastions spécifiques (Wallix, CyberArk, Teleport) : leurs syntaxes propres viendront si le besoin se confirme ; un bastion OpenSSH couvre le cas général.
+* Exécuter les commandes sur le bastion : le bastion verrait alors les résultats d'audit et les playbooks.
+
+== Conséquences
+
+* Le compte de Drydock sur le bastion n'a besoin d'aucun sudo ; `PermitOpen` borne les machines qu'il peut joindre, voir xref:ROOT:security/sudo.adoc[].
+* La clé SSH du bastion ouvre un chemin vers les zones derrière lui : elle mérite une identité distincte.
+* Un bastion en panne rend injoignables toutes les machines qui passent par lui ; la fiche du bastion dit combien.

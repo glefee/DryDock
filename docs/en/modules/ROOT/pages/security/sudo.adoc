@@ -1,0 +1,246 @@
+= SSH access and sudo
+
+NOTE: Both profiles are in place and tested on Rocky Linux 9.
+
+Drydock never connects as `root`.
+It uses a dedicated account, authenticated by key, whose sudo elevation is limited to a closed list of commands.
+
+== Two profiles
+
+[cols="1,2,2"]
+|===
+|Profile |What it allows |Where to enable it
+
+|Audit
+|OpenSCAP evaluation, package listing, container inspection, detection of a required reboot. No change to the system.
+|On every monitored machine.
+
+|Remediation
+|Application of OpenSCAP fixes and of package updates.
+|Only on machines where remote remediation is accepted.
+|===
+
+A machine without the remediation profile can still be audited: Drydock then displays the fixes without offering to apply them.
+
+== Why two profiles
+
+Applying a remediation or updating a package amounts to executing code as `root`: fix scripts, package scriptlets.
+Restricting sudo to these commands therefore does not really reduce the power of the account.
+The separation makes it possible to grant this power only where it is wanted, and to leave the rest of the fleet read-only.
+
+== Principle of the sudo rules
+
+The rules do not allow `oscap` or `dnf` directly: with free arguments, these commands make it possible to step outside the intended scope.
+They allow wrapper scripts, owned by `root` and not modifiable by the Drydock account, which validate their arguments.
+
+The complete rules are in the `deploy/machine/sudoers` file of the repository: each profile takes two lines, to keep or remove depending on the machine.
+Each command is allowed there with its arguments: the operation spelled out, and the parameter (profile identifier, fingerprint, virtual machine name) described by a regular expression.
+A call with other arguments is refused by sudo, before it even reaches the script.
+
+.Audit profile
+[source,sudoers]
+----
+Defaults:drydock !requiretty, use_pty, env_reset, umask=0077, secure_path="/usr/sbin:/usr/bin"
+
+Cmnd_Alias DRYDOCK_AUDIT = /usr/libexec/drydock/audit version, /usr/libexec/drydock/audit software, /usr/libexec/drydock/audit ^evaluate [A-Za-z0-9._][A-Za-z0-9._-]*$
+drydock ALL=(root) NOPASSWD:EXEC: DRYDOCK_AUDIT
+----
+
+.Remediation profile, in addition
+[source,sudoers]
+----
+Cmnd_Alias DRYDOCK_REMEDIATE = /usr/libexec/drydock/remediate version, /usr/libexec/drydock/remediate ^(check|apply) [0-9a-f]+$
+drydock ALL=(root) NOPASSWD:EXEC: DRYDOCK_REMEDIATE
+----
+
+Regular expressions need sudo 1.9.10 or later (`sudo -V`), which up-to-date Rocky Linux and RHEL 9, version 10, Debian 12 and Ubuntu 24.04 have.
+For an older sudo, the `deploy/machine/sudoers-wildcard` file replaces the parameter with `*`: sudo then lets malformed arguments through, which the script refuses.
+
+`make sudoers-test` checks both files with the real sudo, in Rocky Linux 9 and AlmaLinux 10 containers, with the global settings ANSSI recommends.
+
+=== ANSSI recommendations
+
+The ANSSI configuration guide for GNU/Linux systems (BP-028) has seven recommendations on sudo.
+
+[cols="1,3"]
+|===
+|Recommendation |Drydock rules
+
+|R38 Group dedicated to sudo
+|Compatible: if only a group may run sudo, add the `drydock` account to it.
+
+|R39 sudo directives
+|Compatible with `noexec`, `requiretty`, `use_pty`, `umask`, `ignore_dot`, `env_reset` and `passwd_timeout` as global settings.
+The rules lift `requiretty` for the `drydock` account only, which has no terminal.
+
+|R40 Non-privileged targets
+|Deliberate gap: OpenSCAP, `rpm` and `ansible-playbook` must run as `root`.
+The `sudoers_no_root_target` rule therefore fails; the wrapper scripts limit the scope.
+
+|R41 Limit `EXEC`
+|`EXEC` covers only the three scripts, which must start `oscap`, `rpm`, `ansible-playbook` or `virsh`.
+It keeps them working when `noexec` is the global setting.
+
+|R42 No negation
+|Followed.
+
+|R43 Explicit arguments
+|Followed: the `sudoers_explicit_command_args` rule passes.
+
+|R44 `sudoedit`
+|Not applicable: Drydock edits no file through sudo.
+|===
+
+== Install the audit profile
+
+On each machine to evaluate, as `root`:
+
+. Install OpenSCAP: `dnf install openscap-scanner` (Rocky Linux, RHEL, AlmaLinux).
+. Create the dedicated account and add the public key Drydock shows in _Inventory_ then _SSH keys_.
+. Copy the `deploy/machine/audit` script of the Drydock repository to `/usr/libexec/drydock/audit`, owner `root`, mode `0755`.
+. Copy the `deploy/machine/sudoers` file to `/etc/sudoers.d/drydock`, owner `root`, mode `0440`, remove the profiles the machine must not have, and check it with `visudo -c`.
+
+[source,sh]
+----
+useradd --create-home --shell /bin/sh drydock
+install -d -o root -g root -m 0755 /usr/libexec/drydock
+install -o root -g root -m 0755 audit /usr/libexec/drydock/audit
+install -o root -g root -m 0440 sudoers /etc/sudoers.d/drydock
+visudo -c -f /etc/sudoers.d/drydock
+----
+
+The connection test of Drydock then shows the _Audit_ sudo profile.
+
+== What the audit script does
+
+The script accepts three operations and refuses everything else:
+
+`version`:: prints its version and the one of OpenSCAP.
+`evaluate <profile>`:: reads a compressed SCAP baseline on its standard input, evaluates it for this profile with `oscap xccdf eval`, and writes the compressed results to its output.
+`software`:: lists the packages (`rpm -qa`, `dpkg-query`), the systemd services that are running or enabled, the containers and images of Podman and Docker, the packages inside the images of root's Podman, the running kernel, and what waits for a reboot or a restart (`needs-restarting`, `/run/reboot-required`, `needrestart`). Rootless containers are listed under the account of their owner, never as `root`. See xref:guides/software.adoc[].
+
+It does not change the system: no `--remediate` option, no download of remote resources. The one, passing, exception: it mounts the images of Podman read-only while it reads their package list, then unmounts them.
+The profile identifier accepts only letters, digits, `.`, `_` and `-`, and cannot start with a dash.
+Working files are created in a temporary directory reserved for `root`, removed when the script ends.
+The baseline received is limited to 256 MiB.
+
+[IMPORTANT]
+====
+The content of a baseline drives what OpenSCAP checks as `root`.
+The Drydock account, and therefore whoever holds its SSH key, can submit content of their choice to the script.
+The audit profile limits what this account can _change_; it does not limit what it can _read_ through OpenSCAP.
+====
+
+== Install the remediation profile
+
+Only on the machines where remote remediation is accepted, as `root`, after the audit profile:
+
+. Install Ansible: `dnf install ansible-core`.
+. Install the collections the baseline uses. For ComplianceAsCode content: `community.general` and `ansible.posix`, provided on the RHEL family by the EPEL packages `ansible-collection-community-general` and `ansible-collection-ansible-posix`.
+. Copy the `deploy/machine/remediate` script of the Drydock repository to `/usr/libexec/drydock/remediate`, owner `root`, mode `0755`.
+. Keep the remediation profile lines in `/etc/sudoers.d/drydock` and check the file with `visudo -c`.
+
+The connection test of Drydock then shows the _Remediation_ sudo profile.
+
+== What the remediation script does
+
+The script accepts three operations and refuses everything else:
+
+`version`:: prints its version and that of `ansible-core`.
+`check <fingerprint>`:: reads a compressed playbook on its standard input and simulates it (`--check --diff`).
+`apply <fingerprint>`:: reads a compressed playbook on its standard input and applies it.
+
+* The fingerprint is the SHA-256 of the playbook, in hexadecimal. The script computes it again and refuses a playbook that does not match.
+* The playbook runs over a local connection, with an empty environment and an empty Ansible configuration: no `ansible.cfg` and no variable of the caller applies.
+* Each operation is recorded in the system log with the fingerprint, before and after it runs: `journalctl -t drydock-remediate`.
+* The playbook received is limited to 8 MiB. Working files are in a temporary directory reserved to `root`, removed when the script ends.
+
+[IMPORTANT]
+====
+The script runs as `root` the playbook it receives.
+The Drydock account, and whoever holds its SSH key, can change anything on a machine that has this profile.
+The controls of Drydock (role, recent authentication, second person, fingerprint) protect normal use; they do not protect against the theft of the key.
+Enable this profile only where remote remediation is wanted, and watch the `drydock-remediate` log.
+====
+
+== The snapshot profile, on a hypervisor
+
+This profile is not installed on evaluated machines, but on the libvirt host of virtual machines.
+It lets Drydock snapshot a virtual machine before applying a remediation to it.
+
+On the host, as `root`:
+
+. Create the dedicated account and add the public key Drydock shows, as for the audit profile.
+. Copy the `deploy/machine/snapshot` script of the Drydock repository to `/usr/libexec/drydock/snapshot`, owner `root`, mode `0755`.
+. Copy the `deploy/machine/sudoers` file to `/etc/sudoers.d/drydock`, mode `0440`, keeping only the `Defaults` line and the snapshot profile, then check it with `visudo -c`.
+. List in `/etc/drydock/snapshot-domains`, owner `root`, one virtual machine name per line: *only these machines* can be snapshotted.
+
+The script accepts two operations and refuses everything else:
+
+`check <domain>`:: tells whether the domain is listed and exists.
+`create <domain> <name>`:: snapshots the domain. The name starts with `drydock-`.
+
+* Without the list file, the script refuses everything.
+* It reverts to no snapshot and deletes none.
+* Each snapshot is recorded in the system log: `journalctl -t drydock-snapshot`.
+
+[IMPORTANT]
+====
+A snapshot briefly pauses the virtual machine and takes disk space, which grows as long as the snapshot exists.
+The Drydock account, and whoever holds its SSH key, can create as many as it wants on the listed domains: watch the disk space of the host and delete the snapshots that are no longer needed.
+====
+
+== The jump host account
+
+On a bastion that only relays Drydock to other machines, the Drydock account needs no sudo rule: it opens TCP tunnels, nothing else.
+Restrict it in the `/etc/ssh/sshd_config` of the bastion, listing the machines it may reach:
+
+[source,text]
+----
+Match User drydock
+    AllowTcpForwarding local
+    PermitOpen srv-dmz-01:22 srv-dmz-02:22
+    PermitTTY no
+    X11Forwarding no
+    AllowAgentForwarding no
+    AllowStreamLocalForwarding no
+    PermitTunnel no
+    ForceCommand /sbin/nologin
+----
+
+* `ForceCommand` prevents any command; forwarding is not a command and stays possible.
+* `PermitOpen` bounds the forwarding to the listed machines: a stolen key cannot be used to explore the network behind the bastion.
+* The `Match` block goes at the end of the file; check the configuration with `sshd -t` before reloading the service.
+* If Drydock also evaluates the bastion, remove `ForceCommand` and install the audit profile as on any machine.
+
+== Accept the certificates of Drydock
+
+A machine that trusts the authority of Drydock accepts its certificates instead of a key in `authorized_keys`.
+Copy the public key of the authority, shown in _Inventory_ then _SSH keys_, to `/etc/ssh/drydock_ca.pub`, then:
+
+[source,console]
+----
+# install -d -m 755 /etc/ssh/auth_principals
+# echo 'drydock' > /etc/ssh/auth_principals/drydock
+# chmod 644 /etc/ssh/drydock_ca.pub /etc/ssh/auth_principals/drydock
+----
+
+In `/etc/ssh/sshd_config`:
+
+[source,text]
+----
+TrustedUserCAKeys /etc/ssh/drydock_ca.pub
+AuthorizedPrincipalsFile /etc/ssh/auth_principals/%u
+----
+
+* `AuthorizedPrincipalsFile` limits the authority to the `drydock` account: another account, without a file, refuses its certificates.
+* To accept the certificates only from Drydock, prefix the line: `from="10.0.0.5" drydock`.
+* `sshd` logs the identifier of each certificate, for example `ID drydock machine=srv-web-01 id=…`, with its serial number.
+* On a bastion, keep the `Match User drydock` block of the previous section: the certificate allows forwarding only towards a jump host.
+
+Check the configuration with `sshd -t` before reloading the service.
+
+== Points to settle
+
+* How the wrapper scripts and the sudo rules are deployed on the machines (package, Ansible role).
+* Elevation by password rather than `NOPASSWD`, for sites that require it.

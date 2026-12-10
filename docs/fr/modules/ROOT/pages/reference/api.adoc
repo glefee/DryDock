@@ -1,0 +1,16 @@
+= API
+
+Tout ce que fait l'interface web passe par cette API ; la ligne de commande aussi.
+Elle est décrite dans `api/openapi.yaml`, dont cette page est tirée à chaque construction.
+
+NOTE: L'API est en anglais. Ses messages d'erreur sont destinés aux journaux ; les clients s'appuient sur le code, stable d'une version à l'autre.
+
+== Opérations
+
+include::partial$api-operations.adoc[]
+
+== Erreurs
+
+Une erreur est renvoyée sous la forme `{"code": "...", "message": "..."}`.
+
+include::partial$api-error-codes.adoc[]

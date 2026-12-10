@@ -1,0 +1,183 @@
+= Corriger une règle en échec
+
+Une remédiation applique sur une machine le correctif Ansible que la baseline fournit pour une règle.
+Drydock montre le code avant de l'exécuter, et n'exécute que ce code.
+
+== Avant de commencer
+
+* La machine a le profil sudo _Remédiation_ : voir xref:security/sudo.adoc[]. Sans lui, Drydock affiche les correctifs sans pouvoir les simuler ni les appliquer.
+* `ansible-core` est installé sur la machine, avec les collections que la baseline utilise.
+* Vous avez le rôle opérateur.
+
+== 1. Lire le correctif d'une règle
+
+Dans le rapport d'une machine, ouvrez une règle.
+Le correctif Ansible s'affiche tel qu'il serait appliqué : ses variables portent les valeurs du profil évalué, par exemple la longueur minimale d'un mot de passe.
+
+image::rule-fix.png[Le correctif Ansible d'une règle en échec, dans le détail de la règle]
+
+Le correctif Bash, quand il existe, est affiché pour information. Drydock ne l'exécute jamais.
+
+== 2. Préparer la remédiation
+
+Deux boutons préparent un playbook :
+
+* _Préparer la remédiation de cette règle_, dans le détail d'une règle en échec ;
+* _Préparer la remédiation des règles en échec_, en tête du rapport.
+
+Préparer ne touche pas la machine.
+Drydock assemble les correctifs dans un playbook, le fige et calcule son empreinte SHA-256.
+
+image::remediation.png[L'écran de confirmation : état, empreinte, règles retenues et écartées, playbook]
+
+Sont écartées du playbook, et listées comme telles :
+
+* les règles couvertes par une dérogation en vigueur ;
+* les règles sans correctif Ansible.
+
+Une remédiation se prépare depuis le rapport le plus récent de la machine.
+Elle reste applicable 24 heures.
+
+== 3. Simuler
+
+_Simuler_ lance le playbook en mode vérification, avec affichage des différences.
+Rien n'est modifié sur la machine.
+La sortie d'Ansible s'affiche sous le playbook.
+
+Certains correctifs utilisent des commandes qu'Ansible ne sait pas simuler : la simulation les saute.
+
+== 4. Appliquer
+
+Cochez la case de confirmation, puis _Appliquer_.
+
+* L'application demande une authentification de moins de 15 minutes. Passé ce délai, Drydock vous renvoie vers votre fournisseur d'identité, qui redemande votre mot de passe.
+* Un jeton d'API ne peut pas appliquer une remédiation.
+* Si votre installation exige une seconde personne, celle qui applique n'est pas celle qui a préparé.
+
+Une évaluation suit chaque application, réussie ou non.
+Son rapport montre les règles corrigées et la nouvelle valeur du score.
+
+== Prendre un instantané avant d'appliquer
+
+Si la machine est une machine virtuelle, Drydock peut en prendre un instantané sur son hôte juste avant chaque application.
+
+. Enregistrez l'hôte dans l'inventaire comme une machine, et installez-y le profil sudo _Instantané_ : voir xref:security/sudo.adoc[].
+. Sur la fiche de la machine virtuelle, zone _Hyperviseur_, un administrateur choisit l'hôte et saisit le nom de la machine virtuelle tel que `virsh list` l'affiche.
+. Drydock vérifie aussitôt sur l'hôte que ce domaine existe et qu'il y est autorisé. Sinon, le lien est refusé.
+
+image::hypervisor.png[La zone Hyperviseur d'une machine virtuelle, rattachée à son hôte]
+
+Ensuite, chaque application commence par un instantané nommé `drydock-…`, affiché avec l'exécution.
+
+* *Si l'instantané échoue, rien n'est appliqué.* La remédiation passe en échec, avec la raison.
+* Une simulation ne prend pas d'instantané : elle ne modifie rien.
+* Drydock crée des instantanés ; il ne sait ni revenir à l'un d'eux, ni en supprimer. Le retour arrière et le ménage se font sur l'hôte, avec `virsh snapshot-revert` et `virsh snapshot-delete`.
+* Seul libvirt est pris en charge pour l'instant.
+
+== Corriger tout un groupe
+
+Deux entrées préparent une remédiation pour chaque machine d'un groupe :
+
+* dans le détail d'une règle en échec, _Préparer pour le groupe_ : la règle est corrigée sur les machines du groupe où elle échoue ;
+* dans _Inventaire_ puis _Groupes_, _Corriger les échecs_ : toutes les règles en échec de chaque machine.
+
+Drydock prépare *un playbook par machine*, à partir du rapport le plus récent de chacune.
+Deux machines au même profil et aux mêmes échecs reçoivent le même playbook, reconnaissable à son empreinte ; l'écran indique combien de playbooks distincts il y a à relire.
+
+Les machines sans rapport, ou sans rien à corriger, sont laissées de côté et listées.
+
+_Simuler_ et _Appliquer_ agissent sur toutes les machines du lot qui ont le profil sudo remédiation.
+Chaque machine garde sa remédiation, ses contrôles et ses entrées au journal : un refus ou un échec sur l'une n'arrête pas les autres.
+
+== Écrire un correctif local
+
+Certaines règles n'ont pas de correctif Ansible dans la baseline.
+Un administrateur peut leur attacher un _correctif local_ : une liste de tâches Ansible écrite pour le parc.
+
+. Dans un rapport, ouvrez la règle et remplissez _Proposer un correctif local_ : le code, puis une note qui dit ce qu'il fait et pourquoi il est sûr.
+. Un *autre* administrateur le relit dans _Conformité_, zone _Correctifs locaux_, et l'approuve ou le refuse. L'auteur ne peut pas approuver son propre code.
+. Une fois approuvé, le correctif s'affiche sur la règle et entre dans les remédiations comme un correctif de la baseline. Le playbook indique sa version et son empreinte.
+
+Un correctif local s'exécute en `root` sur les machines : c'est pour cela qu'il faut deux administrateurs.
+
+* Le code commence par `-`, ne contient pas de tabulation et fait 64 Kio au plus. Drydock ne valide pas le reste : simulez la remédiation avant de l'appliquer.
+* Chaque modification crée une nouvelle version, relue à son tour. L'ancienne reste en vigueur jusqu'à l'approbation de la nouvelle.
+* Une règle que la baseline sait corriger n'accepte pas de correctif local.
+* Un correctif local est attaché à une version de baseline. Charger une baseline plus récente demande de le proposer à nouveau.
+
+== Mettre à jour les paquets qui ont un correctif
+
+Une mise à jour est une remédiation comme une autre : Drydock prépare un playbook, le fige avec son empreinte, le simule, puis l'applique avec les mêmes garde-fous (profil sudo remédiation, authentification récente, seconde personne en option, instantané si l'hôte est connu).
+
+Elle se prépare :
+
+* pour une machine, depuis _Cycle de vie_, par _Préparer la mise à jour_ ;
+* pour toutes les machines qu'une vulnérabilité touche, depuis la page de la vulnérabilité ;
+* pour un groupe, depuis _Inventaire_ puis _Groupes_, par _Mettre à jour_.
+
+Le playbook ne met à jour que les paquets *de la machine elle-même* qu'une vulnérabilité avec correctif touche, sans les vulnérabilités dont le risque est accepté.
+Un paquet dont la version corrigée est déjà installée mais pas en service, typiquement un noyau, n'est pas mis à jour : c'est un redémarrage qu'il attend, signalé dans _Cycle de vie_.
+Chaque paquet passe à la version la plus récente que les dépôts de la machine proposent : `dnf` avec `update_only`, `apt` avec `only_upgrade`. Aucun paquet n'est ajouté.
+Les paquets des images de conteneur ne sont pas concernés : une image se reconstruit, elle ne se met pas à jour en place.
+
+Après chaque application, réussie ou non, Drydock relève de nouveau les logiciels de la machine et recalcule ses vulnérabilités.
+Une mise à jour du noyau demande ensuite un redémarrage : voir xref:guides/lifecycle.adoc[].
+
+== Fenêtres de maintenance
+
+Un administrateur donne des fenêtres de maintenance à un groupe, dans _Inventaire_ puis _Groupes_ : des jours de la semaine, une heure de début, une durée et un fuseau horaire.
+
+image::maintenance-windows.png[Les fenêtres de maintenance d'un groupe]
+
+Une fenêtre peut déborder sur le lendemain.
+
+Une machine qui appartient à un groupe pourvu de fenêtres n'est modifiée que pendant l'une d'elles :
+
+* une application demandée hors fenêtre est refusée ;
+* une application qui attendait son tour quand la fenêtre s'est fermée échoue sans rien exécuter.
+
+Les simulations, qui ne modifient rien, restent possibles à tout moment.
+Une machine qui n'appartient à aucun groupe pourvu de fenêtres peut être modifiée à tout moment.
+
+== Déploiement progressif d'un lot
+
+Un lot préparé pour plusieurs machines, remédiation ou mise à jour, s'applique en deux temps :
+
+. une première machine, seule ;
+. une fois celle-ci réussie, les autres.
+
+Si une application du lot échoue, les autres attendent : on corrige, puis on réapplique la machine en échec.
+Le serveur applique la règle, l'interface ne fait que la montrer.
+
+== Quand l'application échoue
+
+Drydock affiche la sortie d'Ansible et la raison de l'échec.
+
+[cols="2,3"]
+|===
+|Message |Que faire
+
+|Ansible a signalé une erreur
+|Lisez la sortie. Un correctif peut en supposer un autre : les règles PAM de ComplianceAsCode exigent par exemple que `authselect` soit activé d'abord. Corrigez cette règle seule, puis préparez une nouvelle remédiation.
+
+|Une collection Ansible manque sur la machine
+|Installez la collection nommée sous le titre _Playbook_, par exemple `community.general`.
+
+|ansible-core n'est pas installé sur la machine
+|Installez le paquet `ansible-core`.
+
+|Le script de remédiation a refusé le playbook
+|L'empreinte reçue ne correspond pas au playbook. Préparez une nouvelle remédiation et signalez l'incident.
+|===
+
+Une application en échec a pu modifier la machine en partie : le rapport qui suit dit où elle en est.
+Une application interrompue par un redémarrage de Drydock n'est pas relancée automatiquement.
+
+== Ce qui est tracé
+
+Le journal d'audit de Drydock garde la préparation, chaque demande de simulation ou d'application avec l'empreinte du playbook, leur issue, et les refus.
+Sur la machine, le script de remédiation écrit l'empreinte de chaque playbook dans le journal système (`journalctl -t drydock-remediate`).
+
+== Ce qui n'est pas encore pris en charge
+
+* La remédiation en ligne de commande : l'application exige une session interactive.

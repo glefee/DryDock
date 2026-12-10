@@ -1,0 +1,62 @@
+<header class="titleblock">
+  <div class="tb-top">
+    <a class="brand" href="/" aria-label="Drydock">
+      <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M2 4v22h26V4" stroke-linecap="square"/>
+        <path d="M7 9h16l-2.5 9h-11z" fill="currentColor" stroke-linejoin="round"/>
+        <path d="M10 22.5h2.5M17.5 22.5H20" stroke-width="3"/>
+      </svg>
+      <span class="brand-name">Drydock</span>
+    </a>
+
+    <button id="docs-search-open" class="command" type="button" disabled aria-haspopup="dialog" aria-controls="docs-search">
+      <span>{{t 'search.open'}}</span>
+      <span><kbd>Ctrl</kbd> <kbd>K</kbd></span>
+    </button>
+
+    <div class="tools">
+      <div class="seg" role="group" aria-label="{{t 'tools.lang'}}">
+        <a href="{{{siteRootPath}}}/../fr{{{page.url}}}" data-locale="fr-FR"{{#if (eq site.keys.lang 'fr')}} aria-current="true"{{/if}}>FR</a>
+        <a href="{{{siteRootPath}}}/../en{{{page.url}}}" data-locale="en-GB"{{#if (eq site.keys.lang 'en')}} aria-current="true"{{/if}}>EN</a>
+      </div>
+      <div class="seg" role="group" aria-label="{{t 'tools.theme'}}">
+        <button type="button" data-pref="theme" data-value="light">{{t 'tools.light'}}</button>
+        <button type="button" data-pref="theme" data-value="dark">{{t 'tools.dark'}}</button>
+      </div>
+      <div class="seg" role="group" aria-label="{{t 'tools.density'}}" id="density">
+        <button type="button" data-pref="density" data-value="comfortable">{{t 'tools.comfortable'}}</button>
+        <button type="button" data-pref="density" data-value="compact">{{t 'tools.compact'}}</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav" aria-label="{{t 'nav.aria'}}">
+    <a href="/dashboard"><span class="mono">01</span><span>{{t 'nav.dashboard'}}</span></a>
+    <a href="/urgent"><span class="mono">02</span><span>{{t 'nav.urgent'}}</span></a>
+    <a href="/compliance"><span class="mono">03</span><span>{{t 'nav.compliance'}}</span></a>
+    <a href="/vulnerabilities"><span class="mono">04</span><span>{{t 'nav.vulns'}}</span></a>
+    <a href="/lifecycle"><span class="mono">05</span><span>{{t 'nav.lifecycle'}}</span></a>
+    <a href="/inventory"><span class="mono">06</span><span>{{t 'nav.inventory'}}</span></a>
+    <a href="/activity"><span class="mono">07</span><span>{{t 'nav.activity'}}</span></a>
+    <a href="{{{siteRootPath}}}/drydock/" aria-current="page"><span class="mono">08</span><span>{{t 'nav.docs'}}</span></a>
+  </nav>
+</header>
+<dialog
+  id="docs-search"
+  class="search"
+  aria-labelledby="docs-search-title"
+  data-index="{{{siteRootPath}}}/search-index.json"
+  data-root="{{{siteRootPath}}}"
+  data-none="{{t 'search.none'}}"
+  data-failed="{{t 'search.failed'}}"
+>
+  <form method="dialog" class="search-form">
+    <div class="field">
+      <label id="docs-search-title" class="label" for="docs-search-input">{{t 'search.open'}}</label>
+      <input id="docs-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="{{t 'search.placeholder'}}" aria-describedby="docs-search-hint">
+    </div>
+    <button class="action" type="submit">{{t 'search.close'}}</button>
+  </form>
+  <p id="docs-search-hint" class="hint">{{t 'search.hint'}}</p>
+  <ol id="docs-search-results" class="search-results" aria-live="polite"></ol>
+</dialog>

@@ -1,0 +1,36 @@
+= ADR 23 — Mail set from the console, tested before it is saved
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-12-10
+
+== Context
+
+The mail server could only be set through the environment of the server.
+A small organisation wants to set it from the interface, often towards a sending service (Mailjet, Brevo, Amazon SES, Microsoft 365).
+The mail server carries the alerts and, from now on, the security notices: diverting or breaking it silences the alarm.
+A lone administrator applies their changes without approval; someone else must hear about them.
+
+== Decision
+
+* SMTP only, with templates that fill in the server, the port and the encryption. No provider-specific API.
+* STARTTLS or TLS required, certificate always verified. An internal authority can be pasted into the page; it serves the mail server only.
+* The password is encrypted with the master key (context `setting-secret`, shared with the password of the LDAP service account), covered by `drydock rekey`, never sent back by the API. Without a new password, the current one is kept.
+* Saving takes a successful test of the same settings, by the same administrator, less than 30 minutes old. The proof, a digest of the settings and the password, is kept in memory and spent by the save.
+* Changes go through the `auth_changes` table, like those of the authentication: recent sign-in, four eyes from two administrators. The proposed password travels in it encrypted, in the `sealed` column. The approver sees the current and the proposed settings; the password shows as _unchanged_ or _replaced_.
+* A security notices address receives every change of the authentication or of the mail server, proposed, applied or rejected, in French and English. When it changes, the old one is told as well.
+* The `DRYDOCK_SMTP_*` variables win and lock the page; `DRYDOCK_SMTP_NOTIFY` then gives the notices address.
+* The test result names the stage that failed: server, encryption, account, sender, recipient, delivery.
+
+== Rejected options
+
+* HTTP APIs of the providers: one client per service, for no gain over SMTP.
+* A "do not verify the certificate" option: it always ends up on in production.
+* Saving without a test: a broken mail server shows only when an alert should have gone out.
+* Notices sent to the administrators themselves: the one abusing their rights would be the first to know.
+
+== Consequences
+
+* A mail server set from the interface widens the outbound connections to a host an administrator chooses; each test is written to the audit log.
+* Test proofs are lost on restart: a new test is enough.
+* Notices go out in the background; a failure is only logged, so it never blocks a change.

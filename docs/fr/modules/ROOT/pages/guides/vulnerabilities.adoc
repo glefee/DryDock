@@ -1,0 +1,113 @@
+= Savoir quelles vulnérabilités traiter d'abord
+
+Drydock rapproche les paquets relevés sur les machines, et dans leurs images de conteneur, avec les avis de sécurité des distributions.
+Il classe ensuite les vulnérabilités selon l'urgence réelle, pas seulement selon leur gravité théorique.
+
+== D'où viennent les données
+
+[cols="1,3"]
+|===
+|Flux |Ce qu'il apporte
+
+|Avis des distributions (OSV)
+|Pour Rocky Linux, AlmaLinux, Debian et Alpine : chaque avis, les paquets touchés et *la version que la distribution a corrigée*.
+
+|CISA KEV
+|Le catalogue des vulnérabilités dont l'exploitation est constatée dans la nature.
+
+|EPSS
+|La probabilité qu'une CVE soit exploitée dans les 30 jours.
+
+|Liste CVE (MITRE)
+|La fiche officielle de chaque CVE : titre, description, faiblesses (CWE), références.
+|===
+
+Drydock relit ces flux une fois par jour, et dès qu'une machine d'une distribution nouvelle est relevée.
+Un administrateur peut forcer la relecture par _Relire les avis maintenant_.
+
+Seuls les avis des versions de distribution présentes dans le parc sont conservés.
+Seules les fiches des CVE présentes dans le parc sont lues, quelques centaines à chaque relecture, les plus urgentes d'abord ; une fiche est relue au bout d'un mois.
+
+== Pourquoi un correctif rétroporté n'est pas une fausse alerte
+
+Une distribution corrige souvent une faille sans changer de version amont : elle applique le correctif à sa propre version.
+Comparer un numéro de version amont donnerait alors une fausse alerte.
+
+Drydock compare la version installée à la version *que la distribution déclare corrigée*, avec les règles de comparaison de `rpm`, `dpkg` ou `apk`.
+Un paquet `openssl-libs 3.2.2-6.el9_5.1` n'est donc pas signalé pour une faille corrigée en `3.2.2-6.el9_5`.
+
+Pour le noyau, c'est la version *en cours d'exécution* qui compte : un noyau corrigé qui attend un redémarrage ne protège pas encore.
+
+== Lire la liste
+
+_Vulnérabilités_ présente une ligne par CVE, les plus urgentes en tête.
+
+image::vulnerabilities.png[La liste des vulnérabilités, la CVE exploitée en tête, puis les piles logicielles]
+
+Sous chaque CVE, le titre et le début de la description de la liste CVE disent de quoi il s'agit, en anglais comme la fiche d'origine.
+
+L'ordre est le suivant :
+
+. les CVE du catalogue KEV, marquées _Exploitée_ ;
+. puis par probabilité d'exploitation (EPSS) décroissante ;
+. puis par gravité (CVSS).
+
+_Urgences_ ne garde que ce qui appelle une action maintenant : les CVE exploitées, ou dont la probabilité d'exploitation dépasse 10 %.
+
+Les filtres portent sur le texte (CVE ou paquet), la gravité, le groupe et l'exploitation connue.
+Les en-têtes _Sévérité_, _CVSS_, _EPSS_, _Machines_, _Paquet_ et _Correctif_ expliquent leur colonne quand le pointeur ou le clavier s'y arrête.
+Le nombre de machines ouvre la page de la CVE, à la liste des machines touchées.
+Un clic sur un en-tête trie la colonne, un second inverse l'ordre, un troisième revient à l'ordre d'urgence ; les piles logicielles se trient de même.
+La fiche d'une machine résume ses vulnérabilités et ouvre la liste limitée à cette machine.
+
+== Par pile logicielle
+
+Sous la liste, _Par pile logicielle_ compte les CVE de chaque système, de chaque application et de chaque image de conteneur du parc, par gravité.
+Choisir une pile limite la liste à ses CVE : celles de PostgreSQL, de Rocky Linux 9.6 ou d'une image donnée.
+
+* Un paquet compte pour l'application qu'il sert : `nginx`, `postgresql-server`, `libpq` pour PostgreSQL, et ainsi de suite pour les applications que Drydock reconnaît (voir xref:guides/software.adoc[]).
+* Les autres paquets comptent pour le système de la machine.
+* Un paquet d'une image de conteneur compte pour l'image.
+* Une CVE présente dans plusieurs piles compte dans chacune.
+
+Le filtre par groupe s'applique aussi aux piles.
+
+== Lire une vulnérabilité
+
+image::vulnerability.png[Le détail d'une vulnérabilité : scores, machines touchées, version corrigée]
+
+La page d'une CVE donne ses scores, sa description, chaque paquet touché avec la version installée et la version corrigée, et les avis de la distribution.
+
+La section _Description de la CVE_ reprend la fiche de la liste CVE tenue par MITRE : titre, description, faiblesses (CWE, avec celles qu'ajoute la CISA), organisme qui a attribué la CVE, dates et références.
+Une CVE rejetée par la liste est signalée comme telle.
+Si la fiche n'a pas encore été lue, Drydock la demande à l'ouverture de la page, quelques secondes au plus.
+Un paquet situé dans une image de conteneur est signalé comme tel, avec le nom de l'image.
+
+== Accepter un risque
+
+Quand une vulnérabilité ne sera pas corrigée sur une machine, un opérateur demande une _acceptation de risque_ depuis la page de la CVE.
+Les règles sont celles des dérogations :
+
+* une justification d'au moins 10 caractères et une échéance, à un an au plus ;
+* l'approbation par un administrateur *autre que l'auteur* ;
+* à l'échéance, la vulnérabilité redevient à traiter.
+
+Un risque accepté sort des décomptes et reste visible, avec sa justification.
+
+== Limites
+
+* Rocky Linux et AlmaLinux ne publient un avis qu'*une fois le correctif disponible* : une faille connue mais pas encore corrigée par la distribution n'apparaît pas. Debian et Alpine publient aussi les failles sans correctif.
+* Red Hat Enterprise Linux, Ubuntu et SUSE ne sont pas encore couverts.
+* Debian classe « sans importance » certains signalements, contestés ou portant sur du code qu'elle ne compile pas : Drydock les laisse de côté.
+* Seuls les paquets du gestionnaire de paquets sont comparés. Un logiciel installé autrement n'est pas vu.
+* Une machine dit elle-même ce qu'elle porte : une machine compromise peut cacher un paquet.
+
+== Flux et réseau
+
+Le serveur Drydock ouvre cinq connexions sortantes en HTTPS : vers le stockage public d'OSV, le site de la CISA, celui d'EPSS, l'API d'endoflife.date et l'API de la liste CVE (`cveawg.mitre.org`).
+Elles sont réglables, voir xref:security/access.adoc[] :
+
+* `DRYDOCK_VULN_FEEDS=off` coupe toute lecture de flux ;
+* `DRYDOCK_OSV_URL`, `DRYDOCK_KEV_URL`, `DRYDOCK_EPSS_URL`, `DRYDOCK_EOL_URL` et `DRYDOCK_CVE_URL` désignent un miroir interne.
+
+Si un flux échoue, Drydock garde ce qu'il avait lu et affiche l'échec.

@@ -1,0 +1,120 @@
+= Be notified without opening the console
+
+Drydock sends alerts by mail or webhook:
+
+* when a vulnerability appears on a watched machine;
+* when an evaluation finds failing rules that used to be compliant;
+* every week, a digest of the state of the fleet.
+
+The page is under _Activity_, button _Alerts_.
+Everyone reads the rules and the delivery log there; only administrators manage channels and rules.
+
+image::alerts.png[The Alerts page: channels, rules and delivery log]
+
+== 1. Configure the mail server
+
+Without a mail server, mail channels send nothing and the page says so.
+Set it in _Settings_ → _Mail_, or with the `DRYDOCK_SMTP_*` variables of the server: see xref:security/mail.adoc[].
+
+== 2. Create a channel
+
+A channel says where alerts go, and in which language they are written.
+
+Mail::
+One or more addresses. Use _Send a test_ to check that they receive.
+
+Webhook::
+An `https` address: a chat tool, an incident manager, a script of your own.
+By default, only public addresses are accepted. For an internal service, an administrator ticks _Allow webhooks to private addresses_ in _Settings_ → _Outbound network_ (link at the top of the page): private networks, the shared range and the loopback interface become reachable. Link-local addresses, including the cloud metadata one, and multicast stay refused. The check is made again at each delivery, after the name is resolved: a delivery to an address the setting no longer allows fails with _webhook address refused by the settings_.
++
+image::settings.png[The settings: the side menu and the Outbound network page]
+On creation, Drydock shows the signing secret *once*: copy it into the receiving service.
++
+Each message is a JSON `POST` carrying two headers:
++
+* `X-Drydock-Event`: `vulnerability`, `regression`, `digest` or `test`;
+* `X-Drydock-Signature`: `sha256=` followed by the HMAC-SHA256 of the body, computed with the secret.
++
+Check the signature before handling the message, comparing in constant time:
++
+[source,python]
+----
+import hashlib, hmac
+
+def authentic(secret: bytes, body: bytes, header: str) -> bool:
+    expected = "sha256=" + hmac.new(secret, body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header)
+----
+
+== 3. Create a rule
+
+A rule ties a channel to machines and says from when to warn.
+
+Machines::
+The whole fleet, or the machines of a group.
+
+Level::
+The lowest severity told: _Exploited only_, _Critical and exploited_, _High and above_, _Medium and above_ or _All_.
+A vulnerability in the CISA KEV catalogue is told at every level.
+
+Events::
+_New vulnerability_, _Compliance regression_, _Weekly digest_.
+
+Digest::
+The day, time and time zone of the weekly digest; Monday at 08:00 in the browser's time zone by default.
+
+When created, a rule does not tell what is already known: it starts from the state of the moment.
+A vulnerability is told once per rule, even if it later reaches other machines; vulnerabilities whose risk is accepted are not told.
+
+== When alerts go out
+
+* After each reading of the security advisories and each collection of a machine's software, for vulnerabilities.
+* At the end of each evaluation, for regressions.
+* On the chosen day and time, every week, for the digest: number of machines, machines to reboot, vulnerabilities by severity, average compliance score. Daylight saving time is followed. A rule created after this week's time sends its first digest the week after.
+
+A failed delivery is retried after 2, 4, 8 then 16 minutes, then given up.
+The delivery log keeps each message, its status and the last error.
+
+== Monitor with Prometheus
+
+`GET /api/v1/metrics` exposes the state of the fleet in the Prometheus text format.
+The route needs an API token; read-only is enough (see xref:security/access.adoc[]).
+
+[source,yaml]
+----
+scrape_configs:
+  - job_name: drydock
+    scheme: https
+    metrics_path: /api/v1/metrics
+    authorization:
+      credentials_file: /etc/prometheus/drydock.token
+    static_configs:
+      - targets: ['drydock.example.org']
+----
+
+[cols="2,3"]
+|===
+|Metric |Meaning
+
+|`drydock_machines`, `drydock_machines_unreachable`, `drydock_machines_reboot_required`
+|Machines of the inventory, unreachable at the last check, waiting for a reboot.
+
+|`+drydock_vulnerabilities{severity}+`, `drydock_vulnerabilities_exploited`
+|Vulnerabilities of the fleet by severity, without accepted risks; those in the KEV catalogue.
+
+|`+drydock_compliance_score{machine,profile}+`
+|Latest compliance score of each machine, in percent.
+
+|`+drydock_jobs{kind,status}+`
+|Jobs queued or running.
+
+|`+drydock_feed_age_seconds{feed}+`
+|Age of the last successful reading of each feed: a growing value points to a feed that no longer reads.
+
+|`+drydock_approvals_pending{kind}+`
+|Waivers and risk acceptances waiting for approval.
+|===
+
+== Limits
+
+* Alerts cover vulnerabilities and compliance; a machine that becomes unreachable raises none. Watch it through `drydock_machines_unreachable`.

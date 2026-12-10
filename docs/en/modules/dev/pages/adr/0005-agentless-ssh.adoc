@@ -1,0 +1,28 @@
+= ADR 5 — Agentless SSH access, two sudo profiles
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+Comparable tools require an agent on every machine, or `root` access.
+An agent is one more piece of software to deploy, update and audit.
+General `root` access makes the console a point of compromise for the whole fleet.
+
+== Decision
+
+Drydock acts only through SSH, with a dedicated account authenticated by key.
+Elevation goes through sudo, limited to wrapper scripts owned by `root`, split into two profiles:
+
+* *audit*, read-only, on every monitored machine;
+* *remediation*, only on the machines where it is accepted.
+
+The details are in xref:ROOT:security/sudo.adoc[].
+
+== Consequences
+
+* Nothing runs permanently on the machines.
+* The power to modify a system is granted machine by machine only.
+* The wrapper scripts and the sudo rules must be deployed on every machine; this deployment is documented and tooled.
+* A machine that cannot be reached by SSH is not monitored.

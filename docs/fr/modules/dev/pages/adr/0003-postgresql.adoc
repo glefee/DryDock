@@ -1,0 +1,21 @@
+= ADR 3 — PostgreSQL pour la persistance
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+Drydock stocke un inventaire relationnel, un historique de rapports qui grossit, une file de tâches et un journal d'audit en ajout seul.
+
+== Décision
+
+PostgreSQL est la seule base de données.
+La file de tâches y est hébergée, sans courtier de messages séparé.
+
+== Conséquences
+
+* Un seul service à exploiter, sauvegarder et sécuriser.
+* Transactions entre l'état métier et la file de tâches : une tâche n'existe pas sans l'objet qu'elle concerne.
+* Les droits du compte applicatif peuvent interdire la modification du journal d'audit au niveau de la base.
+* Pas de mode « fichier unique » pour une installation d'essai.

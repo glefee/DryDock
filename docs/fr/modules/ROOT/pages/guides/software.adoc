@@ -1,0 +1,75 @@
+= Savoir quels logiciels tournent, et où
+
+Drydock relève sur chaque machine les paquets installés, les services, les conteneurs et leurs images.
+Il en tire les _piles logicielles_ : un serveur web, une base de données, un moteur de conteneurs.
+
+== Ce qu'il faut sur la machine
+
+Le profil sudo _Audit_ suffit : voir xref:security/sudo.adoc[].
+Le relevé ne modifie rien.
+
+== Relever les logiciels d'une machine
+
+Sur la fiche d'une machine, zone _Logiciels_, cliquez sur _Relever maintenant_ (rôle opérateur).
+Drydock relève aussi de lui-même, une fois par jour, les machines dont la clé d'hôte est validée.
+
+image::software.png[La zone Logiciels d'une machine : piles reconnues, conteneurs, décompte des paquets]
+
+[cols="1,3"]
+|===
+|Élément |Ce que Drydock montre
+
+|Piles logicielles
+|Les logiciels reconnus, leur version, et s'ils sont en service. Une trentaine de piles sont reconnues : nginx, Apache, PostgreSQL, MariaDB, Redis, FreeIPA, Docker, Podman, Kubernetes, entre autres.
+
+|Conteneurs
+|Les conteneurs Podman et Docker de `root`, à l'arrêt ou non, avec leur image, et les conteneurs Podman sans privilèges de chaque compte qui a une session ouverte. La colonne _Compte_ dit à qui ils appartiennent.
+
+|Images
+|Les images présentes et, pour celles du Podman de `root` bâties sur Debian, Ubuntu ou Alpine, la liste des paquets qu'elles contiennent.
+
+|Paquets
+|Les paquets `rpm` ou `deb`, avec leur version complète et leur paquet source. _Afficher les paquets_ ouvre la liste, filtrable.
+|===
+
+Un relevé remplace le précédent : Drydock garde l'état courant, pas l'historique.
+Si un relevé échoue, ce qui était connu est conservé et l'échec est affiché.
+
+== Chercher dans tout le parc
+
+_Inventaire_, puis _Logiciels_ : saisissez une partie du nom.
+
+image::software-search.png[La recherche d'un logiciel dans tout le parc]
+
+La recherche porte sur les piles, les paquets, les conteneurs, les images et les paquets contenus dans les images, sur toutes les machines non archivées.
+Elle répond à « où tourne nginx, et en quelle version ».
+L'adresse de la page contient la recherche : elle se partage.
+
+En API : `GET /api/v1/software?q=nginx`.
+
+== Exporter un SBOM
+
+_Télécharger le SBOM_ produit un document https://cyclonedx.org[CycloneDX] 1.5 en JSON.
+Il liste la distribution, chaque paquet avec son identifiant `purl`, et les images de conteneur présentes sur la machine.
+
+En API : `GET /api/v1/machines/\{id}/sbom`.
+
+Chaque image dont le contenu a été lu a aussi son SBOM, par le lien _SBOM_ de sa ligne : il liste les paquets trouvés dans l'image.
+
+== Comment le contenu d'une image est lu
+
+Le script d'audit monte l'image en lecture seule, lit sa base de paquets (`/var/lib/dpkg/status` ou `/lib/apk/db/installed`), puis la démonte.
+Rien de ce que contient l'image n'est exécuté.
+
+Une image est un contenu non fiable.
+Le script ne lit un fichier que s'il se trouve réellement dans l'image : un lien posé dans une image ne peut pas lui faire lire un fichier de la machine.
+
+== Limites
+
+* Les conteneurs sans privilèges d'un compte sans session ouverte ne sont pas vus. Ceux de Docker en mode sans privilèges non plus.
+* Le contenu des images n'est lu que pour le Podman de `root`, et pour les images bâties sur Debian, Ubuntu ou Alpine. Les images bâties sur la famille RHEL ne le sont pas : lire leur base `rpm` demanderait de faire traiter par `root` un fichier binaire venu de l'image.
+* Les logiciels copiés dans une image hors de son gestionnaire de paquets (binaire, `pip`, `npm`) ne sont pas vus.
+* 50 images au plus sont lues par machine.
+* Les logiciels installés hors du gestionnaire de paquets (archive, `pip`, `npm`) ne sont pas vus.
+* La version d'une pile est celle de son paquet. Deux versions installées côte à côte : une seule est affichée.
+* Ce que la machine répond est une donnée non fiable : Drydock borne et nettoie chaque champ, mais une machine compromise peut mentir sur ce qu'elle porte.

@@ -1,0 +1,73 @@
+= Remédiations OpenSCAP
+
+NOTE: Cette page explique le principe. Pour le mode d'emploi, voir xref:guides/evaluate.adoc[] et xref:guides/remediate.adoc[]. Reste à livrer : le fichier d'ajustement.
+
+== Charger une baseline
+
+Une baseline est un fichier XML au format SCAP.
+Drydock accepte :
+
+* un _source datastream_ (par exemple `ssg-rl9-ds.xml`), qui réunit dans un seul fichier les règles, les tests et les correctifs ;
+* un fichier d'ajustement (_tailoring_), facultatif, qui active, désactive ou paramètre des règles d'un profil. Pas encore pris en charge.
+
+Ces fichiers viennent du paquet `scap-security-guide` de la distribution, des publications du projet ComplianceAsCode, ou d'un contenu écrit en interne.
+
+Au chargement, Drydock :
+
+. vérifie le fichier : XML bien formé, sans entité externe, taille bornée, benchmark XCCDF 1.2 lisible. La conformité aux schémas SCAP est vérifiée par OpenSCAP à l'évaluation ;
+. liste les profils qu'il contient, par exemple les quatre niveaux d'ANSSI BP-028 ;
+. compte, pour chaque profil, les règles qui ont un correctif Ansible, un correctif Bash, ou aucun ;
+. enregistre le fichier sous une version identifiée par son empreinte.
+
+Une version chargée ne se modifie plus.
+Charger un fichier plus récent crée une nouvelle version ; chaque rapport garde la référence de la version qui l'a produit.
+
+== Afficher le code de remédiation
+
+Pour chaque règle d'un rapport, Drydock affiche le code Ansible qui la corrige.
+
+Ce code provient du contenu SCAP lui-même.
+Les baselines du projet ComplianceAsCode (dont ANSSI BP-028) embarquent, pour chaque règle, un ou plusieurs correctifs dans des éléments `<fix>` :
+
+[cols="2,1"]
+|===
+|Attribut `system` |Langage
+
+|`urn:xccdf:fix:script:ansible`
+|Ansible
+
+|`urn:xccdf:fix:script:sh`
+|Bash
+|===
+
+Drydock lit ces éléments dans le contenu SCAP qu'il détient, c'est-à-dire la version exacte utilisée pour l'évaluation.
+Il ne se fie pas à une copie présente sur la machine.
+
+Cas particuliers::
+* Certaines règles n'ont pas de correctif Ansible. Drydock affiche alors le correctif Bash s'il existe, et le signale.
+* Certaines règles n'ont aucun correctif automatique. Drydock affiche la description et la procédure manuelle.
+* Les correctifs contiennent des variables (longueur minimale d'un mot de passe, par exemple). Drydock les résout avec les valeurs du profil et des dérogations de la machine, pour afficher le code tel qu'il serait appliqué.
+
+== Quand la baseline n'a pas de correctif
+
+Un fichier écrit en interne, ou fourni par un éditeur, peut ne contenir que les tests.
+Drydock affiche alors les écarts sans pouvoir les corriger.
+
+Un administrateur peut attacher à une règle un _correctif local_ : un extrait Ansible écrit pour le parc.
+Un correctif local est relu par une seconde personne avant d'être utilisable, versionné, et signalé comme tel partout où il s'affiche.
+
+== Appliquer une remédiation
+
+Le code affiché doit être celui qui est exécuté.
+
+Granularité::
+* Une règle sur une machine.
+* Une règle sur un groupe de machines.
+* Toutes les règles en échec d'une machine.
+
+Avant l'exécution::
+Drydock montre le code, les machines visées et les dérogations qui s'appliquent.
+La remédiation n'est proposée que sur les machines qui ont le profil sudo remédiation, voir xref:security/sudo.adoc[].
+
+Après l'exécution::
+Drydock relance l'évaluation des règles concernées et enregistre le résultat dans l'historique de la machine et dans le journal d'audit.

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drydock — Tableau de bord</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="tb">
+    <div class="tb-top">
+      <a class="brand" href="#"><span class="brand-mark">▣</span> DRYDOCK</a>
+      <span></span>
+      <nav class="tb-tools">
+        <span>Alice Martin <span class="role mono">Administrateur</span></span>
+        <button type="button" id="theme">Nuit</button>
+        <a href="?state=edit" id="state-link">Mode personnalisation</a>
+      </nav>
+    </div>
+    <nav class="tabs">
+      <a class="on" href="#"><span class="mono">01</span> Tableau de bord</a>
+      <a href="#"><span class="mono">02</span> Urgences</a>
+      <a href="#"><span class="mono">03</span> Conformité</a>
+      <a href="#"><span class="mono">04</span> Vulnérabilités</a>
+      <a href="#"><span class="mono">05</span> Cycle de vie</a>
+      <a href="#"><span class="mono">06</span> Inventaire</a>
+      <a href="#"><span class="mono">07</span> Activité</a>
+      <a href="#"><span class="mono">08</span> Documentation</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="board-head">
+      <div class="board-pick">
+        <span class="label">Tableau</span>
+        <select aria-label="Tableau">
+          <option>Vue direction — par défaut</option>
+          <option>Vue technique — par défaut</option>
+          <option>Production web — partagé par Oscar Petit</option>
+          <option>Mon suivi KEV — personnel</option>
+        </select>
+      </div>
+      <div class="board-pick">
+        <span class="label">Périmètre</span>
+        <select aria-label="Périmètre"><option>Tout le parc · 142 machines</option><option>Production</option></select>
+      </div>
+      <div class="board-pick">
+        <span class="label">Période</span>
+        <div class="seg"><button type="button">7 j</button><button type="button" class="on">30 j</button><button type="button">90 j</button><button type="button">1 an</button></div>
+      </div>
+      <div class="board-actions view-only">
+        <button type="button" class="action">Dupliquer pour le modifier</button>
+        <button type="button" class="action">Exporter en PDF</button>
+      </div>
+      <div class="board-actions edit-only">
+        <span class="hint">Modifications non enregistrées</span>
+        <button type="button" class="action">Annuler</button>
+        <button type="button" class="action primary">Enregistrer le tableau</button>
+      </div>
+    </div>
+
+    <p class="verdict view-only">
+      Le parc est conforme à <strong>78,4 %</strong> (84,1 % avec dérogations), en hausse de 2,1 points sur 30 jours.
+      <strong>3 CVE exploitées</strong> touchent <strong>7 machines</strong>, dont 2 en production.
+      <strong>4 systèmes</strong> ne sont plus maintenus.
+    </p>
+
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <aside class="editor edit-only" aria-labelledby="editor-title">
+    <div class="editor-head">
+      <span class="zone-ref">+</span>
+      <h2 id="editor-title">Nouvelle carte</h2>
+    </div>
+
+    <ol class="steps">
+      <li>
+        <span class="label">1 · Donnée</span>
+        <div class="choices" id="sources"></div>
+      </li>
+      <li>
+        <span class="label">2 · Mesure</span>
+        <select><option>Nombre de CVE ouvertes</option><option>Nombre de machines touchées</option><option>EPSS maximal</option><option>Ancienneté médiane (jours)</option></select>
+      </li>
+      <li>
+        <span class="label">3 · Regrouper par</span>
+        <div class="seg wrap"><button type="button" class="on">Machine</button><button type="button">Groupe</button><button type="button">Sévérité</button><button type="button">Système</button><button type="button">Jour</button></div>
+        <label class="inline"><span>Puis par</span><select><option>Sévérité</option><option>—</option></select></label>
+      </li>
+      <li>
+        <span class="label">4 · Filtres</span>
+        <div class="chips">
+          <span class="chip">Groupe = Production <button type="button" aria-label="Retirer">×</button></span>
+          <span class="chip">Sévérité ≥ élevée <button type="button" aria-label="Retirer">×</button></span>
+          <button type="button" class="chip add">+ Filtre</button>
+        </div>
+      </li>
+      <li>
+        <span class="label">5 · Visualisation</span>
+        <div class="viz" id="viz"></div>
+      </li>
+      <li>
+        <span class="label">6 · Présentation</span>
+        <label class="inline"><span>Titre</span><input type="text" value="Machines de production les plus exposées"></label>
+        <label class="inline"><span>Afficher</span><select><option>10 premiers</option><option>20 premiers</option><option>Tous</option></select></label>
+        <label class="inline"><span>Largeur</span><select><option>Moitié</option><option>Tiers</option><option>Pleine largeur</option></select></label>
+      </li>
+    </ol>
+
+    <div class="label">Aperçu</div>
+    <div class="preview" id="preview"></div>
+
+    <p class="safety">
+      Aucune requête libre : chaque donnée vient d'un catalogue de requêtes écrites et testées dans Drydock,
+      en lecture seule, et limitées à ce que votre rôle permet de voir.
+    </p>
+    <div class="actions"><button type="button" class="action primary">Ajouter la carte</button></div>
+  </aside>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>

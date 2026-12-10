@@ -1,0 +1,33 @@
+= ADR 21 — Tableaux de bord : un catalogue de requêtes, pas de SQL libre
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-12-10
+
+== Contexte
+
+Les utilisateurs veulent composer leurs propres tableaux de bord, à la manière de Grafana, sur les données de Drydock.
+Une requête écrite par l'utilisateur sur la base interne contournerait les droits de l'API, pourrait lire les secrets chiffrés ou les sessions, et chargerait la base sans limite.
+Plusieurs cartes ont besoin de l'historique des vulnérabilités, que Drydock ne conservait pas : seules les vulnérabilités présentes étaient connues.
+
+== Décision
+
+* Une carte ne contient pas de requête mais une description : une donnée (vulnérabilités, conformité, machines, exceptions, opérations, logiciels), une mesure, au plus deux regroupements, des filtres et une limite.
+* Le serveur valide la description contre un catalogue écrit dans le code (`internal/dashboard`) : donnée, mesure, regroupement et filtre inconnus sont refusés, tout comme une visualisation qui ne convient pas.
+* Pour chaque demande, le serveur lit les faits nécessaires une seule fois, par des requêtes fixes et en lecture seule, puis les agrège en Go. Une demande compte au plus 120 requêtes de cartes et une période d'au plus 366 jours.
+* La table `vuln_history` garde, pour chaque machine et CVE, la date d'apparition et la date de disparition. Elle est tenue à jour à chaque nouvelle liste de vulnérabilités, dans la même transaction.
+* Les acceptations de risque sont prises comme des intervalles : un jour donné, une CVE est exclue si une acceptation était en vigueur ce jour-là.
+* Un tableau appartient à son auteur. Il est personnel ou partagé avec tous les utilisateurs, en lecture seule. Seul l'auteur le modifie ; un administrateur peut modifier ou supprimer un tableau partagé, jamais un tableau personnel, qui répond 404 aux autres. Toute modification est journalisée.
+* Les deux tableaux par défaut sont écrits dans le code ; ils se dupliquent mais ne se modifient pas.
+
+== Options écartées
+
+* SQL saisi par l'utilisateur, même sur un rôle en lecture seule ou des vues : la surface d'attaque et le risque de déni de service sont trop grands pour un outil de sécurité.
+* Un moteur de requêtes générique (langage maison traduit en SQL) : plus de code à auditer pour un gain faible sur le catalogue.
+* Un Grafana embarqué : un composant de plus à exposer, à mettre à jour et à authentifier.
+
+== Conséquences
+
+* Une nouvelle mesure demande une modification du code, revue et testée.
+* Les données du tableau suivent les mêmes droits que le reste de l'API : un lecteur voit les mêmes chiffres que sur les autres pages.
+* L'historique des vulnérabilités commence au déploiement de la migration 26 ; il est initialisé avec les vulnérabilités alors présentes.

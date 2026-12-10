@@ -1,0 +1,129 @@
+= Sign-in, roles and tokens
+
+Drydock delegates sign-in to the organisation's OpenID Connect provider and derives everyone's role from it. A small organisation without a directory can also use local accounts, with a second factor required: see xref:security/authentication.adoc[].
+
+image::sign-in.png[The Drydock sign-in screen]
+
+== Roles
+
+[cols="1,4"]
+|===
+|Role |What it allows
+
+|Viewer
+|Read the service status, the documentation, one's own tokens.
+
+|Operator
+|Everything the viewer role allows, and read the audit log.
+
+|Administrator
+|Everything the operator role allows, verify the integrity of the audit log, and cut or block a person's access.
+|===
+
+The roles will gain rights as features arrive: starting an evaluation or a remediation will be reserved for operators, managing access to machines for administrators.
+
+A person's role comes from their groups at the identity provider.
+Someone who belongs to none of the declared groups cannot sign in.
+
+== Configuring the identity provider
+
+At the provider, declare a confidential client with:
+
+* the redirect address `https://<Drydock address>/auth/callback`;
+* the authorisation code flow, with PKCE;
+* a claim listing the user's groups in the identity token.
+
+On the Drydock side, the configuration goes through environment variables:
+
+[cols="2,3"]
+|===
+|Variable |Purpose
+
+|`DRYDOCK_PUBLIC_URL`
+|Address at which users reach Drydock, in `https://`.
+
+|`DRYDOCK_SECRET_KEY`
+|Master key that encrypts the SSH keys: 32 random bytes in base64 (`openssl rand -base64 32`). To be backed up apart from the database.
+
+|`DRYDOCK_SECRET_KEY_PREVIOUS`
+|Former master keys, separated by commas, still read during a change of key. See xref:operations/secret-key.adoc[].
+
+|`DRYDOCK_OIDC_ISSUER`
+|Address of the OpenID Connect issuer. Optional: without a provider, people sign in with local accounts.
+
+|`DRYDOCK_OIDC_CLIENT_ID`, `DRYDOCK_OIDC_CLIENT_SECRET`
+|Identifier and secret of the client declared at the provider.
+
+|`DRYDOCK_OIDC_GROUPS_CLAIM`
+|Name of the claim that lists the groups. `groups` by default.
+
+|`DRYDOCK_OIDC_SCOPES`
+|Scopes requested besides `openid`. `profile,email` by default; some providers require `groups` to send the groups.
+
+|`DRYDOCK_ADMIN_GROUPS`
+|Groups whose members are administrators. Mandatory with an identity provider.
+
+|`DRYDOCK_OPERATOR_GROUPS`, `DRYDOCK_VIEWER_GROUPS`
+|Groups of the operators and of the viewers. Optional.
+
+|`DRYDOCK_SCAN_NETWORKS`
+|Networks a scan may reach, as CIDR blocks. The private ranges by default. See xref:guides/network-scan.adoc[].
+
+|`DRYDOCK_TRUSTED_PROXIES`
+|Reverse proxies whose `X-Forwarded-For` header names the client, as addresses or CIDR blocks. None by default: the address written to the audit log is then the TCP peer's. See xref:operations/install.adoc[].
+
+|`DRYDOCK_VULN_FEEDS`
+|`off`: the server reads no vulnerability feed. `on` by default. See xref:guides/vulnerabilities.adoc[].
+
+|`DRYDOCK_OSV_URL`, `DRYDOCK_KEV_URL`, `DRYDOCK_EPSS_URL`, `DRYDOCK_EOL_URL`, `DRYDOCK_CVE_URL`
+|Address of a mirror of the OSV advisories, the CISA KEV catalogue, the EPSS scores, the endoflife.date API and the CVE List API. Over `https`; the public sources by default.
+
+|`DRYDOCK_SMTP_URL`, `DRYDOCK_SMTP_FROM`, `DRYDOCK_SMTP_USERNAME`, `DRYDOCK_SMTP_PASSWORD`
+|Mail server of the alerts, over STARTTLS or TLS. None by default. See xref:guides/alerts.adoc[].
+
+|`DRYDOCK_REMEDIATION_SECOND_PERSON`
+|`true`: a remediation is applied by someone else than the person who prepared it. `false` by default. See xref:guides/remediate.adoc[].
+|===
+
+Group lists are separated by commas.
+When a person belongs to several groups, they receive the highest role.
+
+Drydock refuses to start if its public address is not in HTTPS, except on the loopback interface.
+
+== Sessions
+
+By default, a session ends after 30 minutes without activity, and in any case 8 hours after sign-in. An administrator sets these durations in _Settings_ → _Authentication_ (xref:security/authentication.adoc#sessions[Session lifetimes]).
+A change of group takes effect at the next sign-in.
+
+== Cutting access without waiting
+
+An administrator has the _Access_ page, from their name at the top of the page.
+It lists the people who have signed in, with their live sessions and tokens.
+
+Cut access::
+Ends all the person's sessions and revokes all their tokens, at once.
+They can sign in again if their groups still allow it.
+
+Block::
+Cuts access in the same way, and refuses any new sign-in until unblocked.
+For when the removal from the group at the identity provider cannot wait.
+
+An administrator cannot block their own account.
+
+image::access.png[The Access page, with each person's sessions and tokens]
+
+== API tokens
+
+A token lets a script or the command line act on your behalf.
+It is created in the interface, from your name at the top of the page, then _API tokens_.
+
+* The token is displayed once, when it is created. Drydock only keeps a digest of it.
+* It has its own role, at most equal to yours: give it the lowest one that is enough.
+* It always expires, one year after its creation at the latest.
+* A token cannot create other tokens.
+* Revoking a token takes effect immediately.
+
+image::api-tokens.png[A token that has just been created, displayed once]
+
+A token starts with `ddk_`, which lets secret-detection tools recognise it.
+To use it from the command line, see xref:guides/cli.adoc[].

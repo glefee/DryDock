@@ -1,0 +1,49 @@
+= ADR 12 — Delegated authentication, server-side sessions, roles from groups
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+Drydock triggers privileged actions on a whole fleet.
+It must neither manage passwords, nor hand a token to the browser, nor let any right be granted by default.
+
+== Decision
+
+Identity::
+* Drydock stores no password: sign-in is delegated to an OpenID Connect provider, through the authorisation code flow with PKCE.
+* The flow is carried out by the server. The browser only receives an opaque session cookie, `HttpOnly`, `Secure`, `SameSite=Strict`, whose name starts with `__Host-`.
+* The database keeps only the digest of session secrets and API tokens.
+* A session expires after 30 minutes of inactivity, and in any case 12 hours after sign-in.
+
+Roles::
+* Three ordered roles: viewer, operator, administrator. Each includes the rights of the previous one.
+* The role comes from the groups asserted by the identity provider, through a mapping set in the configuration. It is recomputed at each sign-in.
+* A user who belongs to none of the declared groups is refused.
+
+Authorisation::
+* The access rule of each operation is written in the OpenAPI document; the table the server applies is generated from it.
+* An operation without a rule is refused, even to an administrator.
+* A state-changing request that relies on the session must come from Drydock's own pages: the `Sec-Fetch-Site` header, or failing that `Origin`, is checked.
+
+API tokens::
+* They serve the command line and automation.
+* A token cannot have a higher role than its creator, always expires (one year at most) and can only be created from a browser session.
+* Its secret is displayed once.
+
+Transport::
+* Drydock requires HTTPS. HTTP is accepted on the loopback interface only, for development; the server refuses to start otherwise.
+
+Audit log::
+* Sign-ins, refusals, token creations and revocations are written to it.
+* Each entry carries the digest of the previous one. Database triggers refuse any change, and a verification recomputes the chain.
+
+== Consequences
+
+* A stolen database yields no password, no session and no usable token.
+* An injection flaw in the interface cannot read the session.
+* Removing someone from a group removes their rights at their next sign-in, 12 hours later at most. To act at once, an administrator cuts their sessions and tokens, and can block them from signing in again.
+* Drydock depends on the availability of the identity provider for any new sign-in.
+* Two libraries are added, `go-oidc` and `oauth2`, so as not to rewrite the verification of identity tokens.
+* An action and its audit log entry are committed in the same transaction: one does not exist without the other. If the log cannot be written, the action fails.

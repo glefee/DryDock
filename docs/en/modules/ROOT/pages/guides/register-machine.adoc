@@ -1,0 +1,120 @@
+= Registering a machine
+
+This guide adds a machine to the inventory and checks that Drydock can reach it.
+It requires the operator role; creating an SSH key requires the administrator role.
+
+== 1. Create an SSH key
+
+In _Inventory_ then _SSH keys_, create a key and let Drydock generate the pair.
+The private key is encrypted in the database and can no longer leave it; only the public key is displayed.
+
+image::ssh-keys.png[The SSH keys page, with the public key to install]
+
+One key can serve several machines.
+Using separate keys per environment limits the reach of a compromise.
+
+== 2. Prepare the machine
+
+On the machine, create a dedicated account and install the public key copied in the previous step:
+
+[source,console]
+----
+# useradd --create-home --shell /bin/bash drydock
+# install -d -m 700 -o drydock -g drydock /home/drydock/.ssh
+# echo 'ssh-ed25519 AAAA... drydock:production' > /home/drydock/.ssh/authorized_keys
+# chown drydock:drydock /home/drydock/.ssh/authorized_keys
+# chmod 600 /home/drydock/.ssh/authorized_keys
+----
+
+Drydock refuses the `root` account.
+The sudo rights of the account are described in xref:security/sudo.adoc[].
+
+== 3. Register the machine
+
+In _Inventory_, choose _Add a machine_ and give its name, its address, the account and the key.
+Tags and groups are then used to filter the inventory.
+
+== 4. Verify the host key
+
+Click _Test the connection_.
+On the first connection, Drydock does not know the machine: it stops as soon as the machine has presented its host key and displays its fingerprint, without authenticating or reading anything.
+
+image::host-key.png[The fingerprint of the host key, to compare before trusting it]
+
+On the machine, display the fingerprint of its key:
+
+[source,console]
+----
+$ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+----
+
+If the two fingerprints are identical, trust it.
+This check is what guarantees that Drydock talks to the right machine and not to an intermediary.
+
+== 5. Read the result
+
+Once the key is trusted, Drydock connects and records the system, the kernel and the sudo profile available.
+
+image::machine.png[The sheet of a reachable machine]
+
+[cols="2,4"]
+|===
+|State |What it means
+
+|Reachable
+|The host key is the trusted one and the account logged in.
+
+|Host key to verify
+|The machine presented a key nobody has verified yet.
+
+|Host key changed
+|The machine presents another key than the trusted one. Drydock refuses to connect. If the machine was reinstalled, verify the new fingerprint before trusting it.
+
+|Access refused by the machine
+|The public key is not installed for this account, or the account does not exist. If the key presents a certificate, the machine does not trust the authority of Drydock yet.
+
+|Unreachable
+|No answer on this address and port.
+
+|Jump host failed
+|The jump host refused Drydock, or could not reach the target machine.
+|===
+
+== Reach a machine through a jump host
+
+A machine in a zone Drydock cannot reach directly is reached through a jump host, an SSH bastion.
+
+. Register the bastion as an ordinary machine, test the connection and trust its host key.
+. Register the target machine with the address the bastion can reach, and pick the bastion in _SSH jump host_.
+. Test the connection and trust the host key of the target machine, as in step 4.
+
+image::jump-host.png[The page of a machine reached through a jump host]
+
+The bastion only relays the connection: Drydock runs no command there, and the SSH session to the target machine is encrypted end to end.
+Its host key is checked at every connection, like the one of the machine.
+
+There is one hop only: the bastion is reached directly, and a machine others go through cannot have a jump host itself.
+A bastion cannot be archived while machines go through it.
+
+The account Drydock uses on the bastion needs no sudo right, only TCP forwarding: see xref:security/sudo.adoc#_the_jump_host_account[The jump host account].
+
+== Connect with a certificate
+
+Rather than a key installed for good in `authorized_keys`, Drydock can present at each connection an SSH certificate it signs itself, valid for five minutes.
+
+. In _Inventory_ then _SSH keys_, create the _SSH certificate authority_. Its private key is encrypted like the SSH keys and never leaves Drydock.
+. Declare its public key on each machine, see xref:security/sudo.adoc#_accept_the_certificates_of_drydock[Accept the certificates of Drydock].
+. On the SSH key of the machines concerned, choose _Present a certificate_.
+. Test the connection. Once the machine is reached with a certificate, the line in `authorized_keys` can be removed.
+
+image::ssh-authority.png[The SSH certificate authority and its public key to declare]
+
+Each certificate:
+
+* is valid only for the account of the machine, never for `root`;
+* expires five minutes after it is signed;
+* carries the name and identifier of the machine, which `sshd` writes to its log;
+* allows no terminal, no agent forwarding and no forwarding, except the relay through a jump host.
+
+The choice applies to every machine of the key: move them to the authority before switching the key, or create a separate key for the machines already prepared.
+

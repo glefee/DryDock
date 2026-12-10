@@ -1,0 +1,41 @@
+= ADR 11 — Interface web : Vue 3, TypeScript, surface d'attaque minimale
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+L'interface d'un outil de sécurité est une cible : elle affiche des données venues de machines qui peuvent être compromises, et elle déclenche des actions privilégiées.
+Chaque dépendance, chaque service à l'exécution et chaque permission du navigateur élargit la surface d'attaque.
+
+== Décision
+
+Socle::
+* Vue 3 et TypeScript en mode strict, construits avec Vite.
+* Une application statique, compilée à la construction et embarquée dans le binaire Go.
+* Aucun Node.js à l'exécution, aucun rendu côté serveur.
+
+Dépendances::
+* Le strict nécessaire : le framework, son routeur, la bibliothèque de messages ICU.
+* Pas de bibliothèque de composants ni de bibliothèque de graphiques : composants et graphiques sont écrits pour Drydock, en SVG.
+* Toute dépendance nouvelle se justifie ; une dépendance structurante passe par une décision d'architecture.
+* Versions exactes, fichier de verrouillage, installation sans scripts d'installation, audit en intégration continue.
+
+Navigateur::
+* Politique de sécurité du contenu stricte : scripts et styles servis par Drydock uniquement, aucun script en ligne, pas d'`eval`.
+* Aucune ressource externe : polices, icônes et scripts sont servis par Drydock.
+* Le rendu de HTML brut (`v-html`) est interdit par une règle de lint.
+* Trusted Types activés, pour bloquer toute injection de HTML qui échapperait à la relecture.
+
+Session::
+* Le parcours OpenID Connect est mené par le serveur. Le navigateur ne reçoit jamais de jeton ; il ne détient qu'un cookie de session `HttpOnly`, `Secure`, `SameSite=Strict`.
+* Rien de sensible dans le stockage du navigateur.
+* Toute requête qui modifie un état porte une protection contre la falsification de requête.
+
+== Conséquences
+
+* Un seul processus à exposer et à durcir : le binaire `drydock`.
+* Une faille dans la chaîne de construction JavaScript ne s'exécute pas sur le serveur de production ; elle reste un risque à la construction, traité par l'épinglage et l'audit.
+* Écrire ses propres composants et graphiques coûte plus de travail initial ; c'est aussi ce qui donne à l'interface son identité, voir xref:interface.adoc[].
+* Une donnée hostile venue d'une machine doit franchir trois barrières pour s'exécuter dans le navigateur : l'échappement par défaut de Vue, l'interdiction de `v-html`, la politique de sécurité du contenu.

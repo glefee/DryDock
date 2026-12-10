@@ -1,0 +1,41 @@
+= Architecture decisions
+
+Each structural decision is recorded in a short record: the context, the choice, its consequences.
+An accepted record is no longer modified; a decision that changes gives rise to a new record that replaces the old one.
+
+[cols="1,4,1"]
+|===
+|No. |Decision |Status
+
+|1 |xref:adr/0001-recorded-decisions.adoc[Architecture decisions are recorded] |Accepted
+|2 |xref:adr/0002-go-single-binary.adoc[Go, shipped as a single binary] |Accepted
+|3 |xref:adr/0003-postgresql.adoc[PostgreSQL for persistence] |Accepted
+|4 |xref:adr/0004-openapi-source-of-truth.adoc[The OpenAPI specification is the source of truth] |Accepted
+|5 |xref:adr/0005-agentless-ssh.adoc[Agentless SSH access, two sudo profiles] |Accepted
+|6 |xref:adr/0006-documentation.adoc[Antora documentation, Diátaxis and Mermaid diagrams] |Accepted
+|7 |xref:adr/0007-documentation-in-the-ui.adoc[The documentation is published in the interface] |Accepted
+|8 |xref:adr/0008-internationalization.adoc[Multilingual and multi-region interface and documentation] |Accepted
+|9 |xref:adr/0009-inventory-sources.adoc[The inventory comes from synchronised external sources] |Accepted
+|10 |xref:adr/0010-remediation-engine.adoc[Remediations run the Ansible code that is displayed] |Accepted
+|11 |xref:adr/0011-web-interface.adoc[Web interface: Vue 3, TypeScript, minimal attack surface] |Accepted
+|12 |xref:adr/0012-authentication.adoc[Delegated authentication, server-side sessions, roles from groups] |Accepted
+|13 |xref:adr/0013-machine-access.adoc[Encrypted SSH keys, explicitly verified host key] |Accepted
+|14 |xref:adr/0014-evaluation.adoc[OpenSCAP evaluation through a job queue and a wrapper script] |Accepted
+|15 |xref:adr/0015-remediation-on-the-machine.adoc[Ansible runs on the machine, through a wrapper script] |Accepted
+|16 |xref:adr/0016-vulnerabilities.adoc[Vulnerabilities: distribution advisories, compared as the package manager does] |Accepted
+|17 |xref:adr/0017-alerts.adoc[Alerts: an outbox in the database, signed webhooks, PDF reports] |Accepted
+|18 |xref:adr/0018-cve-records.adoc[CVE descriptions and software stacks: MITRE's CVE List, at the source] |Accepted
+|19 |xref:adr/0019-jump-hosts.adoc[Jump hosts: a machine of the inventory, one hop] |Accepted
+|20 |xref:adr/0020-ssh-certificates.adoc[SSH certificates: an authority in Drydock, five minutes per connection] |Accepted
+|21 |xref:adr/0021-dashboards.adoc[Dashboards: a catalogue of queries, no free-form SQL] |Accepted
+|22 |xref:adr/0022-local-accounts.adoc[Local accounts: a required second factor, four-eyes changes] |Accepted
+|23 |xref:adr/0023-mail-settings.adoc[Mail set from the console, tested before it is saved] |Accepted
+|24 |xref:adr/0024-ldap-directory.adoc[LDAP directory: the directory password, the Drydock second factor] |Accepted
+|25 |xref:adr/0025-security-keys.adoc[Security keys: a second factor beside TOTP] |Accepted
+|===
+
+== Writing a record
+
+. Copy the latest record under the next number.
+. Fill in the _Context_, _Decision_ and _Consequences_ sections; one page is enough.
+. Add it to the table above and to the navigation menu.

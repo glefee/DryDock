@@ -1,0 +1,31 @@
+= ADR 20 — SSH certificates: an authority in Drydock, five minutes per connection
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-12-09
+
+== Context
+
+A key in `authorized_keys` is valid forever: nothing says when it was last used, and removing it from a fleet means going back to every machine.
+Security teams expect access that is limited in time, traced, and revoked in one place.
+
+== Decision
+
+* Drydock holds an SSH certificate authority, an Ed25519 pair it generates. The private key is encrypted like the SSH keys, bound to its record, and covered by the master key change.
+* An SSH key can _present a certificate_. At each connection Drydock then signs its public key: valid from one minute before to five minutes after signing, for the account of the machine only, never `root`, with a random serial number and the identifier `drydock machine=<name> id=<uuid>`.
+* The certificate has no extension, except `permit-port-forwarding` for the connection to a jump host.
+* On the machine, `TrustedUserCAKeys` and `AuthorizedPrincipalsFile` restrict the authority to the dedicated account.
+* There is one authority. Creating it and switching a key are reserved to administrators and written to the audit log.
+
+== Rejected options
+
+* Signing by Vault or an HSM: the same signing interface will allow it; an internal authority is enough to start and depends on nothing.
+* Long certificates, signed once: they bring back the flaw of a permanent key.
+* One authority per group of machines: more files to deploy for little gain, since `AuthorizedPrincipalsFile` and `from=` already bound the use.
+
+== Consequences
+
+* Once the machines trust the authority, removing the line from `authorized_keys` makes the key alone useless: a recent certificate is required.
+* The key of the authority opens every machine that trusts it: it is protected like the SSH keys, and its theft calls for the same response, a new authority and `TrustedUserCAKeys` deployed again.
+* Retiring an authority and rotating it without downtime are not offered yet.
+* The `sshd` logs name the machine behind each connection of Drydock.

@@ -1,0 +1,21 @@
+= ADR 3 — PostgreSQL for persistence
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-11-27
+
+== Context
+
+Drydock stores a relational inventory, a growing report history, a task queue and an append-only audit log.
+
+== Decision
+
+PostgreSQL is the only database.
+The task queue is hosted in it, with no separate message broker.
+
+== Consequences
+
+* A single service to operate, back up and secure.
+* Transactions spanning business state and the task queue: a task does not exist without the object it concerns.
+* The rights of the application account can forbid modification of the audit log at the database level.
+* No "single file" mode for a trial installation.

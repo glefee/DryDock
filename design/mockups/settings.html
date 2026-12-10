@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drydock — Réglages</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="auth.css">
+  <style>
+    .settings { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--s6); align-items: start; }
+    .side { position: sticky; top: var(--s4); border: 1px solid var(--rule); background: var(--paper-raised); }
+    .side h2 { margin: 0; padding: var(--s3) var(--s4); border-block-end: 1px solid var(--rule); }
+    .side ul { list-style: none; margin: 0; padding: 0; }
+    .side .group { padding: var(--s3) var(--s4) var(--s1); }
+    .side a { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s2); padding: var(--s2) var(--s4); text-decoration: none; border-inline-start: 4px solid transparent; }
+    .side a:hover { background: var(--paper); }
+    .side a[aria-current] { border-inline-start-color: var(--ink); background: var(--paper); font-weight: 650; }
+    .side a.sub { padding-inline-start: calc(var(--s4) + var(--s4)); }
+    .side .name { font-size: 0.95rem; }
+    .side .status { grid-column: 1 / -1; font-size: 0.8rem; color: var(--ink-2); font-weight: 400; }
+    .side .badge { font-family: var(--font-mono); font-size: 0.72rem; border: 1px solid var(--ink); padding: 0 5px; align-self: center; background: var(--paper-raised); }
+    .side .foot { padding: var(--s3) var(--s4); border-block-start: 1px solid var(--rule); font-size: 0.8rem; color: var(--ink-2); }
+    .content .zone:first-child { padding-block-start: 0; }
+  </style>
+</head>
+<body data-states="general auth">
+  <nav class="states" aria-label="États de la maquette">
+    <span class="label">Maquette</span>
+    <a href="?state=general">Général</a>
+    <a href="?state=auth">Authentification</a>
+  </nav>
+
+  <header class="tb">
+    <div class="tb-top">
+      <a class="brand" href="#">▣ DRYDOCK</a>
+      <span></span>
+      <div class="tb-tools">
+        <span>Alice Martin <span class="role">Administrateur</span></span>
+        <a href="#">Accès</a>
+        <a href="#" class="on">Réglages</a>
+        <a href="#">Jetons d'API</a>
+        <button type="button" id="theme">Nuit</button>
+      </div>
+    </div>
+    <nav class="tabs">
+      <a href="#"><span class="mono">01</span> Tableau de bord</a>
+      <a href="#"><span class="mono">02</span> Urgences</a>
+      <a href="#"><span class="mono">03</span> Conformité</a>
+      <a href="#"><span class="mono">04</span> Vulnérabilités</a>
+      <a href="#"><span class="mono">05</span> Cycle de vie</a>
+      <a href="#"><span class="mono">06</span> Inventaire</a>
+      <a href="#"><span class="mono">07</span> Activité</a>
+      <a href="#"><span class="mono">08</span> Documentation</a>
+    </nav>
+  </header>
+
+  <main class="settings">
+    <nav class="side" aria-labelledby="side-title">
+      <h2 id="side-title" class="label"><span class="term" data-tip="Réglages de l'instance, réservés aux administrateurs ; chaque changement est inscrit au journal d'audit.">Réglages de l'instance</span></h2>
+      <ul>
+        <li class="group label">Général</li>
+        <li><a href="?state=general" data-current="general"><span class="name">Sorties réseau</span><span class="status"><span class="mark good"></span>adresses publiques, en HTTPS</span></a></li>
+        <li><a href="?state=general" data-current="general"><span class="name">Objectif de conformité</span><span class="status">90 %</span></a></li>
+        <li class="group label">Sécurité</li>
+        <li><a href="?state=auth" data-current="auth"><span class="name">Authentification</span><span class="badge">1 en attente</span><span class="status">OpenID Connect · comptes internes · 8 h / 30 min</span></a></li>
+        <li><a href="#" class="sub"><span class="name">Annuaire LDAP</span><span class="status"><span class="mark good"></span>annuaire.exemple.fr</span></a></li>
+        <li><a href="#"><span class="name">Messagerie</span><span class="status"><span class="mark warning"></span>non configurée : pas d'avis de sécurité</span></a></li>
+      </ul>
+      <p class="foot">Chaque changement est inscrit au journal d'audit.</p>
+    </nav>
+
+    <div class="content">
+      <!-- General -->
+      <section class="zone" data-state="general" aria-labelledby="out-title">
+        <div class="zone-head">
+          <span class="zone-ref">B1</span>
+          <h1 id="out-title" class="zone-title">Sorties réseau</h1>
+          <p class="zone-sub">Jusqu'où Drydock peut envoyer des données</p>
+        </div>
+        <label><input type="checkbox"> Autoriser les webhooks vers des adresses privées</label>
+        <p class="hint">Réseaux privés, partagé et boucle locale : utile pour un outil de discussion interne. Les adresses locales au lien et multicast restent toujours refusées.</p>
+        <p><span class="mark good"></span><strong>Les webhooks ne joignent que des adresses publiques, en HTTPS.</strong></p>
+      </section>
+      <section class="zone" data-state="general" aria-labelledby="target-title">
+        <div class="zone-head">
+          <span class="zone-ref">B2</span>
+          <h2 id="target-title" class="zone-title">Objectif de conformité</h2>
+          <p class="zone-sub">L'objectif repris par le tableau de bord</p>
+        </div>
+        <div class="actions"><label class="label">Objectif, en %<br><input type="number" value="90" style="width: 8ch"></label><button type="button" class="action">Enregistrer l'objectif</button></div>
+        <p class="hint">Entre 50 et 100 %. Le score moyen du parc et celui de chaque groupe se comparent à cet objectif.</p>
+      </section>
+
+      <!-- Authentication: the page as it is today, now beside the menu -->
+      <section class="zone" data-state="auth" aria-labelledby="auth-title">
+        <div class="zone-head">
+          <span class="zone-ref">C1</span>
+          <h1 id="auth-title" class="zone-title">Authentification</h1>
+          <p class="zone-sub">Méthodes de connexion, comptes internes, quatre yeux</p>
+        </div>
+        <div class="summary">
+          <div><span class="label">Méthodes actives</span><strong><span class="mark good"></span>OpenID Connect · Comptes internes</strong></div>
+          <div><span class="label">Quatre yeux</span><strong><span class="mark good"></span>Exigés</strong><span class="hint">2 administrateurs</span></div>
+          <div><span class="label">Accès de secours</span><code>drydock auth recover</code></div>
+        </div>
+        <p class="hint">… la page Authentification actuelle, inchangée (méthodes, comptes, sessions, historique).</p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    for (const a of document.querySelectorAll('.side a[data-current]')) {
+      if (a.dataset.current === (new URLSearchParams(location.search).get('state') ?? 'general') && !document.querySelector('.side a[aria-current]')) a.setAttribute('aria-current', 'page')
+    }
+  </script>
+  <script src="auth.js"></script>
+</body>
+</html>

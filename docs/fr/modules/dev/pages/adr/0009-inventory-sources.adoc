@@ -1,0 +1,68 @@
+= ADR 9 — L'inventaire vient de sources externes synchronisées
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+La liste des machines existe déjà ailleurs : dans un inventaire Ansible, dans NetBox, dans l'hyperviseur, dans l'annuaire.
+La ressaisir dans Drydock crée un second référentiel qui diverge du premier.
+
+== Décision
+
+Drydock tient son inventaire à jour à partir de _sources d'inventaire_, à la manière d'un ordonnanceur Ansible qui lit son inventaire dans un dépôt.
+
+Une source a un type, une configuration, un secret d'accès et une fréquence de synchronisation.
+Plusieurs sources peuvent coexister.
+
+[cols="1,3"]
+|===
+|Type |Ce qui est lu
+
+|Inventaire Ansible
+|Un fichier INI ou YAML, chargé à la main ou lu dans un dépôt git. Hôtes, groupes, variables de connexion.
+
+|Semaphore
+|Les inventaires d'un projet, par l'API. Hôtes, groupes. Prévu dans un second temps.
+
+|NetBox
+|Machines virtuelles et équipements, par l'API. Sites, rôles, étiquettes, adresses.
+
+|OpenNebula
+|Machines virtuelles, par l'API. Grappes et étiquettes.
+
+|FreeIPA
+|Hôtes et groupes d'hôtes.
+
+|Scan d'un plan IP
+|Adresses qui répondent en SSH. Les machines trouvées sont proposées, jamais ajoutées d'office.
+
+|Saisie manuelle
+|Une machine à la fois, ou un fichier CSV.
+|===
+
+Règles communes::
+* Une synchronisation ne fait que lire la source. Drydock n'y écrit jamais.
+* Chaque machine garde la trace de sa source. Les champs qui en viennent ne se modifient pas dans Drydock ; ils se corrigent à la source.
+* Les groupes et étiquettes de la source deviennent des groupes et étiquettes Drydock, selon une correspondance réglable par source.
+* Une machine qui disparaît de sa source est signalée, puis archivée après un délai. Son historique est conservé ; rien n'est supprimé automatiquement.
+* Une machine présente dans deux sources est rapprochée par son nom et ses adresses ; un conflit est signalé, pas tranché en silence.
+* Une machine importée n'est pas suivie tant qu'un accès SSH et un profil sudo ne lui sont pas associés.
+
+== Conséquences
+
+* Le référentiel de l'entreprise reste la source de vérité ; Drydock le reflète.
+* Ajouter un type de source revient à écrire un connecteur, sans toucher au reste.
+* Ce qui vient d'une source est une donnée non fiable : noms et étiquettes sont validés à l'entrée et échappés à l'affichage.
+* Les secrets d'accès aux sources sont chiffrés comme les clés SSH, et limités à la lecture.
+* Une source indisponible ne bloque pas Drydock : la dernière synchronisation réussie reste en vigueur, et son ancienneté est affichée.
+
+== Mise en œuvre (itération 3)
+
+* Inventaire Ansible dans un dépôt git : Drydock lit le fichier brut en https, par l'adresse que la forge expose, avec un jeton. Il n'embarque pas de client git : ni binaire `git` dans l'image, ni bibliothèque git et ses dépendances.
+* Les adresses des sources sont en https, sans exception hors boucle locale ; aucune redirection n'est suivie ; la pagination est pilotée par Drydock, jamais par les liens renvoyés.
+* Un secret enregistré n'est envoyé qu'à l'adresse pour laquelle il a été saisi : changer l'adresse impose de le ressaisir.
+* Une source fixe la clé SSH, le compte et le port des machines qu'elle crée. Les comptes d'un inventaire Ansible sont ignorés. Rien n'est lu sur une machine importée tant que sa clé d'hôte n'est pas validée.
+* La correspondance des groupes et étiquettes est fixe par type de source ; la rendre réglable reste à faire, comme le scan d'un plan IP et l'adoption d'une machine en conflit.
+* Les connecteurs OpenNebula et FreeIPA sont testés contre des serveurs simulés, pas encore contre des serveurs réels.

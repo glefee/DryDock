@@ -1,0 +1,34 @@
+= ADR 24 — Annuaire LDAP : mot de passe de l'annuaire, second facteur de Drydock
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-12-10
+
+== Contexte
+
+Beaucoup de structures ont un annuaire (Active Directory, OpenLDAP, FreeIPA) mais pas de fournisseur OpenID Connect.
+Leur demander de recréer chaque personne en compte interne double la gestion des départs.
+Un mot de passe d'annuaire est souvent partagé avec d'autres services : il ne doit pas suffire pour un outil qui modifie des serveurs.
+
+== Décision
+
+* L'annuaire se règle depuis la console, sur le circuit des changements de l'authentification : test réussi obligatoire, quatre yeux, avis de sécurité. Le mot de passe du compte de service est chiffré (contexte `setting-secret`).
+* LDAPS ou StartTLS obligatoires, certificat toujours vérifié, autorité interne possible. Pas de liaison anonyme ; un mot de passe vide est refusé avant tout échange, pour éviter la liaison non authentifiée.
+* La personne est cherchée par le compte de service avec l'identifiant échappé (`ldap.EscapeFilter`), une seule entrée admise, puis son mot de passe est vérifié par une liaison à son DN. Les groupes sont relus avec le compte de service.
+* Une personne de l'annuaire devient un compte Drydock d'émetteur `drydock:local` marqué `from_directory`, sans mot de passe stocké. Elle partage tout le reste avec les comptes internes : défi en deux temps, TOTP, verrouillage, liens d'inscription, réinitialisation.
+* L'inscription du second facteur passe par un lien remis par un administrateur, et demande en plus le mot de passe de l'annuaire. La première connexion ne fait que créer le compte, sans inscription libre.
+* Le rôle est relu à chaque connexion. Sans groupe, le rôle est retiré et les sessions fermées. Enregistrer ou retirer l'annuaire ferme les sessions ouvertes par lui.
+* Un compte verrouillé ou bloqué par Drydock n'est pas présenté à l'annuaire. Un annuaire injoignable donne une erreur distincte (503), sans rien révéler du compte.
+
+== Options écartées
+
+* Inscription du second facteur à la première connexion : un mot de passe d'annuaire volé suffirait à prendre le compte.
+* Second facteur délégué à l'annuaire : LDAP n'en a pas de standard.
+* Suivi des groupes imbriqués d'Active Directory (`LDAP_MATCHING_RULE_IN_CHAIN`) : propre à Active Directory, coûteux ; à reprendre si le besoin se confirme.
+* Garder un condensé du mot de passe de l'annuaire pour se connecter quand il ne répond pas : Drydock deviendrait une copie de l'annuaire à protéger.
+
+== Conséquences
+
+* Chaque connexion par l'annuaire ouvre une connexion TLS et deux liaisons ; elle dure ce que dure l'annuaire, 10 secondes au plus par opération.
+* Les noms d'utilisateur des comptes internes et de l'annuaire forment un seul espace ; un compte interne masque une personne de l'annuaire du même nom.
+* La suppression d'une personne dans l'annuaire lui ferme Drydock à sa connexion suivante ; ses sessions en cours expirent normalement, ou se ferment par une réinitialisation.

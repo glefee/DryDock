@@ -1,0 +1,352 @@
+= Modèle de menaces
+
+NOTE: Revue complète pour la version 1.0, en décembre 2026. La page doit être revue à chaque fonctionnalité qui touche aux accès, aux secrets ou à l'exécution de commandes, et la table <<controles>> tenue à jour.
+
+Drydock dispose d'un accès SSH à l'ensemble du parc et peut y exécuter des remédiations.
+Il doit donc être au moins aussi bien protégé que les machines qu'il surveille.
+
+== Ce qu'il faut protéger
+
+. Les clés SSH privées utilisées pour joindre les machines.
+. La capacité de lancer une remédiation ou une mise à jour.
+. L'intégrité des rapports, des dérogations et du journal d'audit.
+. Les informations sur le parc : inventaire, logiciels installés, CVE ouvertes.
+
+== Attaquants considérés
+
+Machine du parc compromise::
+Elle contrôle tout ce qu'elle renvoie à Drydock : sortie des commandes, rapports, noms de paquets et de conteneurs.
+Elle ne doit pouvoir ni exécuter de code sur Drydock, ni piéger un utilisateur de l'interface, ni atteindre les autres machines.
+
+Utilisateur authentifié malveillant ou compte volé::
+Il ne doit pas dépasser les droits de son rôle, ni lire une clé privée, ni agir sans laisser de trace.
+
+Attaquant réseau::
+Il peut écouter ou détourner le trafic entre Drydock et les machines, ou entre le navigateur et Drydock.
+
+Chaîne d'approvisionnement::
+Dépendance compromise, image de base altérée, binaire remplacé.
+
+== Règles de conception
+
+Secrets::
+* Les clés privées sont chiffrées au repos (AES-256-GCM, chaque secret lié à son enregistrement) ; la clé de chiffrement n'est pas stockée dans la base et se change sans arrêt de service, voir xref:operations/secret-key.adoc[].
+* Aucune route de l'API ne renvoie une clé privée.
+* La clé de l'autorité de certification SSH est aussi sensible que les clés SSH : chiffrée de la même façon, comprise dans le changement de clé maîtresse, jamais renvoyée.
+* Les jetons d'API sont stockés hachés, ont une portée limitée et une date d'expiration.
+
+Comptes internes (voir xref:security/authentication.adoc[])::
+* Mots de passe hachés avec Argon2id, vérifiés contre une liste de mots de passe compromis ; second facteur TOTP obligatoire, chaque code accepté une fois, secret chiffré.
+* Blocage par compte après 5 échecs et limite de tentatives par adresse ; même réponse pour un compte inconnu, un mauvais mot de passe ou un compte bloqué.
+* Aucun mot de passe envoyé : lien à usage unique de 24 heures, stocké haché, transmis dans le fragment de l'adresse.
+* Changement de l'authentification approuvé par un second administrateur dès qu'il y en a deux, jamais au point de ne laisser aucun administrateur. Voir xref:dev:adr/0022-local-accounts.adoc[].
+
+Connexions SSH (voir xref:guides/register-machine.adoc[])::
+* La clé d'hôte est vérifiée à chaque connexion. La première empreinte est validée explicitement ; tout changement bloque la connexion et lève une alerte.
+* Le compte distant n'a que les droits décrits dans xref:security/sudo.adoc[].
+* Un certificat SSH signé par Drydock vaut cinq minutes, pour le seul compte de la machine, jamais `root`, sans terminal ni redirection hors rebond.
+
+Données venant des machines::
+* Les commandes distantes sont des gabarits fixes. Aucune donnée venant d'une machine ou d'un utilisateur n'est interpolée dans un shell.
+* Les rapports XML sont lus sans résolution d'entités externes, avec des limites de taille.
+* Drydock produit son propre affichage à partir des résultats ; il n'intègre pas le HTML généré sur une machine.
+* La liste des logiciels d'une machine est lue ligne à ligne, chaque champ borné et nettoyé ; une liste tronquée est refusée plutôt que prise pour une machine vidée de ses paquets.
+* Le contenu d'une image de conteneur est hostile : le script d'audit n'y exécute rien et ne lit que des fichiers qui se trouvent réellement dans l'image, pour qu'un lien ne lui fasse pas lire un fichier de la machine. Ce qu'une machine dit du contenu d'une image n'est jamais partagé avec une autre machine.
+* Une évaluation utilise la copie de la baseline que Drydock détient, jamais celle de la machine. Voir xref:guides/evaluate.adoc[].
+
+Remédiations::
+* Un playbook est figé à sa préparation et identifié par son empreinte ; l'empreinte est exigée à la demande d'exécution, vérifiée par le serveur avant l'envoi, puis par la machine.
+* Le playbook ne contient que des correctifs de la baseline, chargée par un administrateur, et des correctifs locaux écrits par un administrateur et approuvés par un autre : un opérateur choisit des règles, il n'écrit pas de code.
+* La sortie d'Ansible vient d'une machine : elle est bornée, nettoyée et affichée comme du texte.
+* L'instantané avant application passe par un script sur l'hyperviseur qui ne sait que créer, et seulement pour les domaines qu'un fichier de l'hôte liste : Drydock ne peut ni revenir en arrière ni supprimer, et ne touche pas aux autres machines virtuelles.
+* Une mise à jour ne nomme que des paquets relevés sur la machine, contrôlés de nouveau avant d'entrer dans le playbook, et ne fait que monter de version des paquets installés.
+* Une machine d'un groupe pourvu de fenêtres de maintenance n'est modifiée que pendant l'une d'elles, contrôle refait au moment de l'exécution ; un lot s'applique d'abord sur une seule machine et s'arrête au premier échec.
+* Le serveur n'exécute ni Ansible ni Python. Voir xref:dev:adr/0015-remediation-on-the-machine.adoc[].
+
+Flux de vulnérabilités::
+* Les flux sont lus à cinq adresses fixées par la configuration, en HTTPS ; une redirection n'est suivie que vers HTTPS.
+* Un flux est une donnée du réseau : taille bornée à la lecture, archive bornée en nombre d'entrées et en taille décompressée, chaque texte nettoyé, chaque identifiant et chaque version contrôlés.
+* Un flux en échec ne remplace rien : ce qui était connu reste.
+* Les fiches de la liste CVE ne sont demandées que pour des CVE du parc, à un identifiant contrôlé ; une fiche est bornée à 4 Mio, ses textes débarrassés des caractères de contrôle et de direction, ses références limitées en nombre et réduites aux liens `http` et `https` sans identifiants. L'interface les affiche comme du texte et les ouvre sans transmettre l'adresse de la page (`noreferrer`).
+* La page d'une CVE peut déclencher la lecture de sa fiche si elle manque : une seule demande, bornée à quelques secondes, pour une CVE déjà présente dans le parc ; une CVE inconnue de la liste n'est pas redemandée avant un mois.
+* Un flux falsifié pourrait cacher une vulnérabilité ou en inventer ; il ne peut rien faire exécuter, ni sur le serveur ni sur les machines.
+
+Alertes (voir xref:guides/alerts.adoc[])::
+* Les autres connexions sortantes vont au serveur de courrier de la configuration et aux webhooks qu'un administrateur a enregistrés : rien d'autre.
+* Le courrier part en STARTTLS ou TLS ; le texte en clair n'est admis que vers la boucle locale. Les en-têtes sont encodés : un nom de machine ou de règle ne peut pas y injecter une ligne.
+* Le serveur de courrier réglé depuis la console change à quatre yeux, comme l'authentification, et seulement après un test réussi des mêmes réglages. Son mot de passe est chiffré et jamais réaffiché ; son certificat est toujours vérifié, au besoin avec une autorité interne collée dans la page. Les variables `DRYDOCK_SMTP_*` l'emportent et verrouillent la page.
+* Chaque changement de l'authentification ou de la messagerie est signalé à l'adresse des avis de sécurité, l'ancienne comme la nouvelle quand elle change.
+* Un webhook est en HTTPS, sans identifiants dans l'adresse. Il ne joint que des adresses publiques, sauf réglage contraire d'un administrateur, inscrit au journal d'audit ; les adresses locales au lien, dont celle des métadonnées des clouds, et multicast sont toujours refusées. Le contrôle porte sur l'adresse résolue, au moment de la connexion ; aucune redirection n'est suivie.
+* Chaque message de webhook est signé par HMAC-SHA256 avec un secret propre au canal, montré une seule fois et chiffré au repos.
+* Un message ne contient que des identifiants de vulnérabilités, des noms de machines et de paquets, des scores : ni sortie de commande, ni secret.
+
+Rapports PDF::
+* Le document est écrit par le serveur avec une bibliothèque Go sans dépendance système ; les textes venant d'une baseline ou d'une machine sont nettoyés des caractères de contrôle et encodés en glyphes, jamais interprétés.
+* Chaque export est inscrit au journal d'audit.
+
+Baselines::
+* Le contenu d'une baseline est exécuté par OpenSCAP en `root` sur les machines : seul un administrateur en charge une, et le journal d'audit en garde l'empreinte.
+
+Autorisations::
+* OpenID Connect avec PKCE, mené par le serveur : le navigateur ne détient aucun jeton. Voir xref:security/access.adoc[].
+* Tout accès est refusé par défaut, puis ouvert par rôle. Une opération de l'API sans règle d'accès est refusée.
+* Une requête qui modifie un état doit venir des pages de Drydock.
+* Appliquer une remédiation demande une session authentifiée depuis moins de 15 minutes, vérifiée sur la date signée par le fournisseur d'identité ; un jeton d'API ne le peut pas. En option, une seconde personne. Voir xref:guides/remediate.adoc[].
+* Une dérogation demande deux personnes : son auteur ne peut pas l'approuver. Voir xref:guides/waivers.adoc[].
+* Le journal d'audit est en ajout seul et chaîné par hachage. Voir xref:security/audit-log.adoc[].
+* Les tableaux de bord n'exécutent aucune requête saisie par l'utilisateur : chaque carte choisit dans un catalogue de requêtes fixes, en lecture seule et bornées. Un tableau personnel est invisible des autres. Voir xref:dev:adr/0021-dashboards.adoc[].
+
+Fabrication::
+* Dépendances peu nombreuses, épinglées, analysées en intégration continue.
+* Binaires signés, SBOM publié avec chaque version.
+* Exécution sans privilèges, dans une image minimale : utilisateur 65532, système de fichiers en lecture seule, aucune capacité, `/tmp` en mémoire. Le serveur refuse de démarrer si son répertoire temporaire n'est pas inscriptible.
+
+[[controles]]
+== Contrôles et tests
+
+Chaque règle ci-dessus est tenue par un contrôle dans le code et vérifiée par un test automatisé, lancé par `make check`, `make test-db` ou `make e2e`.
+Les tests Go sont désignés par leur nom, les tests de bout en bout par leur fichier.
+
+[cols="3,3,4"]
+|===
+|Règle |Contrôle |Test
+
+3+h|Secrets
+|Clés privées chiffrées, liées à leur enregistrement ; clé maîtresse changeable
+|`internal/secretbox`, `drydock rekey`
+|`TestOpenRejects`, `TestKeyRotation`, `TestRekeySealsEverySecretWithTheNewKey`, `TestLoadRejectsAWeakSecretKey`
+
+|Aucune route ne renvoie une clé privée
+|`identityView`
+|`TestIdentityKeepsItsPrivateKeySecret`, `e2e/inventory.spec.ts`
+
+|Jetons d'API hachés, de portée et de durée limitées
+|`CreateAPIToken`, `TokenPrincipal`
+|`TestAPITokenIsStoredHashed`, `TestTokenCannotExceedItsCreator`, `TestExpiredAPITokenIsRefused`
+
+3+h|Connexions SSH
+|Clé d'hôte vérifiée à chaque connexion, changement bloquant
+|`sshprobe.dial`, `TrustHostKey`
+|`TestProbeStopsAtAnUnverifiedHostKey`, `TestProbeRefusesAChangedHostKey`, `TestEvaluationNeedsATrustedHostKey`, `e2e/inventory.spec.ts`
+
+|Compte distant limité aux droits sudo documentés, jamais `root`
+|Validation de la machine, détection du profil sudo
+|`TestProbeCollectsFactsAndSudoProfile`, `TestRemediationNeedsTheSudoProfile`, `e2e/inventory.spec.ts`
+
+3+h|Données venant des machines
+|Commandes distantes fixes, arguments contrôlés
+|Constantes de `internal/sshprobe`, `scap.ValidID`
+|`TestEvaluationDistrustsWhatTheMachineAnswers`, `TestRemediationDistrustsWhatTheMachinePrints`, `TestSnapshotIsTakenBeforeARemediationIsApplied`
+
+|XML sans entités externes, tailles bornées
+|`scap.newDecoder`
+|`TestParseBenchmarkRefusesWhatItCannotUse`, `TestTextIsBounded`
+
+|Aucun HTML venant d'une machine
+|Rendu Vue en texte, politique de sécurité du contenu
+|`TestUIContentSecurityPolicy`, `e2e/shell.spec.ts`
+
+|Liste des logiciels bornée ; liste tronquée refusée
+|`software.Parse`
+|`TestParseRefusesWhatIsNotAWholeListing`, `TestSoftwareDistrustsTheListing`
+
+|Contenu d'image hostile : aucun lien ne fait lire un fichier de la machine
+|`inside` dans `deploy/machine/audit`
+|`TestAuditReadsOnlyFilesInsideTheImage`
+
+|Évaluation avec la copie de la baseline détenue par Drydock
+|`runner.evaluate`
+|`TestExecEvaluatesThroughTheAuditWrapper`, `TestEvaluationProducesAReport`
+
+3+h|Remédiations
+|Playbook figé, empreinte exigée et vérifiée
+|`prepare`, `run`, `runner.play`
+|`TestRemediationRunsThePlaybookThatWasShown`
+
+|Correctifs de la baseline ou correctifs locaux relus par un second administrateur
+|`buildPlaybook`, `ApproveLocalFix`
+|`TestPlaybookKeepsTheFixesAsWritten`, `TestLocalFixNeedsAReviewByASecondAdministrator`, `e2e/reports.spec.ts`
+
+|Sortie d'Ansible bornée et nettoyée
+|`splitOutput`, `cleanText`
+|`TestRemediationDistrustsWhatTheMachinePrints`
+
+|Instantané : création seule, domaines listés seulement
+|`deploy/machine/snapshot`
+|`TestSnapshotRefusesEverythingWithoutItsList`, `TestSnapshotActsOnListedDomainsOnly`, `TestNoSnapshotNoChange`
+
+|Mises à jour limitées aux paquets relevés, montée de version seule
+|`buildUpdate`
+|`TestBuildUpdate`, `TestUpdateRunsLikeARemediationAndCollectsAfterwards`
+
+|Fenêtres de maintenance revérifiées, lot progressif
+|`internal/maintenance`, lots du magasin
+|`TestMaintenanceWindowsGuardTheApplications`, `TestBatchIsAppliedProgressivelyAndWindowsHold`, `e2e/windows.spec.ts`
+
+3+h|Flux de vulnérabilités
+|Redirections vers HTTPS seulement
+|`NewFeeds`
+|`TestFeedsFollowRedirectionsToHTTPSOnly`
+
+|Flux bornés, textes nettoyés, identifiants contrôlés
+|`vulnfeed.ReadOSV`, `ReadKEV`, `ReadEPSS`, `ReadEOL`
+|`TestReadOSVRefusesWhatIsNotAFeed`, `TestReadKEVAndEPSS`, `TestReadEOL`
+
+|Un flux en échec ne remplace rien
+|`Feeds.Sync`
+|`TestFeedFailureKeepsWhatWasKnown`
+
+|Fiches CVE bornées, nettoyées, liens sûrs
+|`vulnfeed.ReadCVERecord`
+|`TestReadCVERecordRefuses`, `TestReadCVERecordCleans`, `e2e/vulnerabilities.spec.ts`
+
+3+h|Alertes
+|Courrier chiffré hors boucle locale, en-têtes encodés
+|`notify.NewMailer`, `notify.Message`
+|`TestMailRefusesCleartextAcrossANetwork`, `TestMail`
+
+|Webhooks : HTTPS, adresses publiques, aucune redirection
+|`notify.CheckURL`, `WebhookClient`
+|`TestWebhookPrivateNetworks`, `TestWebhookNeverFollowsARedirect`, `TestWebhookPrivateNetworksSetting`
+
+|Signature HMAC-SHA256
+|`notify.Sign`
+|`TestSignIsHMACSHA256` (vecteur de la RFC 4231), `TestWebhook`
+
+3+h|Rapports PDF
+|Caractères de contrôle retirés
+|`pdfreport.clean`
+|`TestCleanDropsControlCharacters`, `TestRender`
+
+|Export inscrit au journal d'audit
+|`GetReportPdf`
+|`TestEvaluationProducesAReport`
+
+3+h|Baselines
+|Chargement réservé aux administrateurs, empreinte au journal d'audit
+|`CreateBaseline`
+|`TestBaselineLoading`
+
+3+h|Autorisations
+|OpenID Connect avec PKCE, aucun jeton dans le navigateur
+|`internal/auth`
+|`TestLoginRoundTrip`, `TestLoginRejections`, `TestSessionCookieIsHardened`
+
+|Refus par défaut, règle d'accès pour chaque opération
+|`authorize`, politiques générées
+|`TestEveryOperationHasAnAccessRule`, `TestUnknownOperationIsRefused`, `TestRolesAreEnforced`
+
+|Requêtes qui modifient un état : depuis les pages de Drydock seulement
+|`sameOrigin`
+|`TestCrossSiteRequestsAreRefused`, `e2e/auth.spec.ts`
+
+|Application d'une remédiation : session récente, jamais un jeton
+|`ApplyRemediation`, `auth.Recent`
+|`TestRemediationRunsThePlaybookThatWasShown`, `TestFreshLoginAsksTheProviderAgain`, `TestRemediationBySecondPerson`
+
+|Dérogation à deux personnes
+|`ApproveWaiver`
+|`TestWaiverRules`, `TestWaiverNeedsAJustificationAnExpiryAndASecondPerson`, `e2e/waivers.spec.ts`
+
+|Journal d'audit en ajout seul et chaîné
+|`appendAudit`, déclencheur de la base
+|`TestAuditLogIsAppendOnly`, `TestAuditChain`, `TestAuditVerificationDetectsTampering`
+
+3+h|Fabrication
+|Dépendances analysées
+|`make vuln`, `npm audit`, `golangci-lint` (gosec)
+|Intégration continue, `make check`
+
+|Image sans privilèges et sans vulnérabilité connue
+|`Dockerfile`, `deploy/compose.yaml`
+|`make image-scan` (utilisateur 65532, trivy), `TestWritableTempDir`
+
+|Versions signées, SBOM
+|`make release-sign`, `make image-sign`
+|Vérification `cosign verify-blob` de xref:operations/install.adoc[]
+
+3+h|Tableaux de bord
+|Aucune requête libre : catalogue fixe, demandes bornées
+|`dashboard.Validate`, `ValidateCards`, `RunDashboardQueries`
+|`TestRefusesWhatTheCatalogueDoesNotOffer`, `TestDashboardRefusesWhatTheCatalogueDoesNotOffer`, `TestCards`
+
+|Tableau personnel invisible des autres, partagé en lecture seule, modifications journalisées
+|`store.ownership`
+|`TestDashboardOwnership`, `TestDashboardsArePrivateOrShared`, `e2e/dashboard.spec.ts`
+
+3+h|Comptes internes
+|Mot de passe Argon2id, liste de mots de passe compromis, code TOTP accepté une fois
+|`auth.CheckPassword`, `auth.VerifyPassword`, `auth.VerifyTOTP`, `CompleteLocalLogin`
+|`TestCheckPassword`, `TestTOTPMatchesRFC6238`, `TestTOTPIsAcceptedOnce`, `TestLocalLoginTakesAPasswordThenACodeUsedOnce`
+
+|Blocage après échecs, réponse identique quel que soit le compte
+|`RecordFailedLogin`, `authn.password`
+|`TestFailedLoginsCloseTheAccountForLongerEachTime`, `TestLocalAccountsFromRecoveryToFourEyes`
+
+|Lien d'inscription à usage unique, sessions fermées à la réinitialisation
+|`FinishEnrollment`, `applyAuthChange`
+|`TestEnrollmentLinkOffersOneFactorAndServesOnce`, `TestResetEndsAccessAndIssuesANewLink`
+
+|Quatre yeux et anti-verrouillage
+|`ProposeAuthChange`, `DecideAuthChange`, `applyAuthChange`
+|`TestAuthChangesNeedASecondAdministratorAndKeepOne`, `e2e/local-accounts.spec.ts`
+
+3+h|Messagerie
+|Réglages refusés sans test réussi, un test pour un seul enregistrement
+|`mailProofs`, `SetMail`
+|`TestAMailTestProvesOneSaveOfTheSameSettings`, `TestMailServerIsTestedThenSavedAndAnnouncesChanges`
+
+|Réglages contrôlés, aucune injection dans le dialogue SMTP
+|`mailRequest`, `notify.NewMailerFor`
+|`TestMailRequestRefusesWhatCannotBeUsed`
+
+|Mot de passe chiffré, gardé sans être renvoyé, compris dans le changement de clé
+|`applyMail`, `Rekey`
+|`TestMailServerChangesKeepOrReplaceThePassword`
+
+|Quatre yeux et avis de sécurité
+|`changeAuthentication`, `securityNotice`
+|`e2e/mail.spec.ts`
+3+h|Annuaire LDAP
+|LDAPS ou StartTLS obligatoires, certificat vérifié, liaison anonyme refusée
+|`directory.Config.Authenticate`
+|`TestStartTLSIsRequired`, `TestAuthenticateRefusesAtTheRightStage`
+
+|Identifiant échappé dans le filtre, une seule personne retenue
+|`directory.Config.Authenticate`
+|`TestAuthenticateRefusesAtTheRightStage` (injection de filtre)
+
+|Second facteur Drydock, lien d'inscription et mot de passe de l'annuaire, aucun mot de passe gardé
+|`authn.password`, `authn.enrollFinish`, `FinishEnrollment`
+|`TestDirectoryPeopleSignInWithTheirPasswordAndADrydockFactor`, `e2e/ldap.spec.ts`
+
+|Rôle relu à chaque connexion, sessions fermées à la perte du rôle et au changement des réglages
+|`SyncDirectoryAccount`, `applyLDAP`
+|`TestDirectoryAccountsFollowTheDirectoryAndItsSetting`
+
+3+h|Clés de sécurité
+|Second facteur seulement, après le mot de passe ; défi à usage unique, lié à l'adresse publique, valable 5 minutes
+|`keySignIn`, `newRelyingParty`, `TakeCeremony`
+|`TestSecurityKeysAreASecondFactorBesideTOTP` (réponse rejouée, contrefaite)
+
+|Compteur qui ne progresse pas refusé, clé ajoutée après une connexion récente, avec audit et courriel
+|`keySignIn`, `keyAccount`, `personalNotice`
+|`TestSecurityKeysAreASecondFactorBesideTOTP`, `e2e/keys.spec.ts`
+
+|Clés effacées par la réinitialisation, utilisation comptée comme une connexion
+|`CompleteLocalLogin`, `applyAuthChange`
+|`TestSecurityKeysSignInAndGoWithAReset`
+
+3+h|Sessions
+|Durées de session bornées (1 à 12 h, 5 à 120 min), sessions ouvertes raccourcies
+|`applySessionPolicy`, contraintes de `session_policy`
+|`TestSessionPolicyBoundsSessionsAndShortensOpenOnes`, `TestSessionPolicyIsBoundedAndAppliesToEverySession`, `e2e/sessions.spec.ts`
+|===
+
+=== Points sans test automatisé
+
+* Les droits sudo réels sur les machines : ils sont posés par l'administrateur de la machine, voir xref:security/sudo.adoc[].
+* L'absence d'Ansible et de Python sur le serveur : elle découle de l'image `scratch`, sans test dédié.
+* La lecture d'une fiche CVE à la demande (délai, CVE du parc seulement) et les bornes des archives de flux (nombre d'entrées, taille décompressée) : contrôlées dans le code, sans test dédié.
+* La signature des versions publiées ne peut être vérifiée qu'à la première version publiée sur GitHub.
+

@@ -1,0 +1,55 @@
+= Find machines with a network scan
+
+A scan looks for the SSH servers of an address range and offers to register them.
+It adds no machine by itself.
+It requires the administrator role.
+
+== 1. Run the scan
+
+In _Inventory_ then _Network scan_, enter a CIDR block, for example `192.168.10.0/24`, or a single address.
+Change the port if your SSH servers do not listen on port 22.
+
+A range holds 1024 addresses at most, a `/22` in IPv4.
+A scan takes a few seconds; only one runs at a time.
+
+== 2. Read the result
+
+image::scan.png[The result of a scan: one SSH server found, to be named before it is registered]
+
+Each row is an address where an SSH server answered, with the banner it announces.
+A machine Drydock already follows is marked _Already registered_ and cannot be ticked.
+Drydock recognises it by its address, or by its name when reverse DNS gives one.
+
+== 3. Register the machines
+
+Tick the machines to follow and name them; the reverse DNS name is suggested when there is one.
+Choose the SSH key and the dedicated account, then register.
+
+A machine registered this way is in the state of a machine entered by hand: its host key remains to be approved at the first connection test.
+See xref:guides/register-machine.adoc[].
+
+== What a scan does, and what it does not
+
+* It opens a TCP connection on the chosen port and reads the first line the server sends. It sends nothing, does not authenticate and tries no other port.
+* It keeps only the servers that announce SSH.
+* The banner and the DNS name come from the network: Drydock cleans them, and ignores a name that is not a valid machine name.
+* Each scan is written to the audit log with its range, its port and its author, before it starts.
+
+== Restrict the scanned networks
+
+By default, Drydock accepts private ranges only: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`.
+The `DRYDOCK_SCAN_NETWORKS` variable replaces this list with yours, separated by commas:
+
+[source,sh]
+----
+DRYDOCK_SCAN_NETWORKS=10.20.0.0/16,192.168.5.0/24
+----
+
+A range that reaches outside these networks is refused.
+Link-local addresses, `169.254.169.254` among them, and multicast addresses are always refused.
+
+[TIP]
+====
+Restrict this list to the networks of your servers.
+From where it sits, Drydock often sees more networks than its administrators do.
+====

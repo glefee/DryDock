@@ -1,0 +1,26 @@
+= ADR 6 — Documentation Antora, Diátaxis et diagrammes Mermaid
+
+[horizontal]
+Statut:: Acceptée
+Date:: 2026-11-27
+
+== Contexte
+
+La documentation d'un outil de sécurité fait partie de sa surface de confiance : une page fausse sur les droits sudo est un défaut au même titre qu'un bogue.
+Une documentation écrite à la main et à part du code finit par diverger.
+
+== Décision
+
+* La documentation d'utilisation et de développement est écrite en AsciiDoc, dans le dépôt, et publiée avec Antora.
+* Les pages sont classées selon Diátaxis : tutoriel, guide pratique, référence, explication.
+* Les diagrammes sont écrits en Mermaid et rendus par un serveur Kroki local.
+* La construction échoue au premier avertissement.
+* Les références (API, ligne de commande) et les captures d'écran sont générées à partir du logiciel.
+
+Le fonctionnement est décrit dans xref:documentation.adoc[].
+
+== Conséquences
+
+* Code et documentation évoluent dans le même changement et se relisent ensemble.
+* Construire la documentation demande Node.js et un moteur de conteneurs.
+* Les schémas ne sont envoyés à aucun service externe.

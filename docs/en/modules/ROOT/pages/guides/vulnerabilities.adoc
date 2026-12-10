@@ -1,0 +1,113 @@
+= Know which vulnerabilities come first
+
+Drydock matches the packages collected on the machines, and inside their container images, with the security advisories of the distributions.
+It then ranks the vulnerabilities by real urgency, not only by theoretical severity.
+
+== Where the data comes from
+
+[cols="1,3"]
+|===
+|Feed |What it brings
+
+|Distribution advisories (OSV)
+|For Rocky Linux, AlmaLinux, Debian and Alpine: each advisory, the affected packages and *the version the distribution fixed*.
+
+|CISA KEV
+|The catalogue of vulnerabilities whose exploitation is observed in the wild.
+
+|EPSS
+|The probability that a CVE is exploited within 30 days.
+
+|CVE List (MITRE)
+|The official record of each CVE: title, description, weaknesses (CWE), references.
+|===
+
+Drydock reads these feeds once a day, and as soon as a machine of a new distribution is collected.
+An administrator can force a reading with _Read the advisories again now_.
+
+Only the advisories of the distribution releases present in the fleet are kept.
+Only the records of the CVEs present in the fleet are read, a few hundred at each reading, the most urgent first; a record is read again after a month.
+
+== Why a backported fix is not a false alarm
+
+A distribution often fixes a flaw without changing the upstream version: it applies the patch to its own version.
+Comparing an upstream version number would then raise a false alarm.
+
+Drydock compares the installed version with the version *the distribution declares fixed*, with the comparison rules of `rpm`, `dpkg` or `apk`.
+A package `openssl-libs 3.2.2-6.el9_5.1` is therefore not reported for a flaw fixed in `3.2.2-6.el9_5`.
+
+For the kernel, the *running* version is the one that counts: a fixed kernel that waits for a reboot protects nothing yet.
+
+== Read the list
+
+_Vulnerabilities_ shows one line per CVE, the most urgent first.
+
+image::vulnerabilities.png[The list of vulnerabilities, the exploited CVE first, then the software stacks]
+
+Under each CVE, the title and the start of the description from the CVE List say what it is about, in English like the original record.
+
+The order is:
+
+. the CVEs of the KEV catalogue, marked _Exploited_;
+. then by decreasing probability of exploitation (EPSS);
+. then by severity (CVSS).
+
+_Urgent_ only keeps what calls for action now: the exploited CVEs, or those whose probability of exploitation exceeds 10%.
+
+The filters apply to the text (CVE or package), the severity, the group and the known exploitation.
+The headings _Severity_, _CVSS_, _EPSS_, _Machines_, _Package_ and _Fix_ explain their column when the pointer or the keyboard stops on them.
+The number of machines opens the page of the CVE, at the list of the affected machines.
+A click on a heading sorts the column, a second one reverses the order, a third one comes back to the order of urgency; the software stacks sort the same way.
+The page of a machine summarises its vulnerabilities and opens the list narrowed to that machine.
+
+== By software stack
+
+Under the list, _By software stack_ counts the CVEs of each system, each application and each container image of the fleet, by severity.
+Choosing a stack narrows the list to its CVEs: those of PostgreSQL, of Rocky Linux 9.6 or of a given image.
+
+* A package counts for the application it serves: `nginx`, `postgresql-server`, `libpq` for PostgreSQL, and so on for the applications Drydock recognises (see xref:guides/software.adoc[]).
+* The other packages count for the system of the machine.
+* A package of a container image counts for the image.
+* A CVE found in several stacks counts in each.
+
+The group filter applies to the stacks too.
+
+== Read a vulnerability
+
+image::vulnerability.png[The detail of a vulnerability: scores, affected machines, fixed version]
+
+The page of a CVE gives its scores, its description, each affected package with the installed version and the fixed version, and the advisories of the distribution.
+
+The _Description of the CVE_ section shows the record of the CVE List kept by MITRE: title, description, weaknesses (CWE, with those the CISA adds), the organisation that assigned the CVE, dates and references.
+A CVE rejected by the list is flagged as such.
+If the record was not read yet, Drydock asks for it when the page opens, for a few seconds at most.
+A package inside a container image is reported as such, with the name of the image.
+
+== Accept a risk
+
+When a vulnerability will not be fixed on a machine, an operator asks for a _risk acceptance_ from the page of the CVE.
+The rules are those of waivers:
+
+* a justification of at least 10 characters and an expiry date, one year away at most;
+* the approval of an administrator *other than the author*;
+* at the expiry date, the vulnerability is to be handled again.
+
+An accepted risk leaves the counts and stays visible, with its justification.
+
+== Limits
+
+* Rocky Linux and AlmaLinux only publish an advisory *once the fix is available*: a flaw that is known but not yet fixed by the distribution does not show. Debian and Alpine also publish flaws without a fix.
+* Red Hat Enterprise Linux, Ubuntu and SUSE are not covered yet.
+* Debian rates "unimportant" some reports that are disputed or concern code it does not build: Drydock leaves them out.
+* Only the packages of the package manager are compared. Software installed another way is not seen.
+* A machine says itself what it carries: a compromised machine can hide a package.
+
+== Feeds and network
+
+The Drydock server opens five outbound HTTPS connections: to the public storage of OSV, the CISA site, the EPSS site, the endoflife.date API and the CVE List API (`cveawg.mitre.org`).
+They can be set, see xref:security/access.adoc[]:
+
+* `DRYDOCK_VULN_FEEDS=off` turns every feed reading off;
+* `DRYDOCK_OSV_URL`, `DRYDOCK_KEV_URL`, `DRYDOCK_EPSS_URL`, `DRYDOCK_EOL_URL` and `DRYDOCK_CVE_URL` name an internal mirror.
+
+If a feed fails, Drydock keeps what it had read and shows the failure.

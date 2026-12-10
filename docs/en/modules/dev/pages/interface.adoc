@@ -1,0 +1,92 @@
+= Interface principles
+
+NOTE: This page sets out the intent. The visual direction will be settled on mock-ups at the kickoff of iteration 0 of the xref:plan.adoc[plan].
+
+The Drydock interface must be recognisable at first glance and look like no generic dashboard.
+It serves two audiences, with no compromise for either.
+
+== Two audiences, two readings
+
+CIO::
+Wants to know in ten seconds whether the fleet is doing better or worse, where the risk is, and what to decide.
+Reads trends, gaps to target, deadlines.
+Must be able to project the screen in a committee and export what they see.
+
+Technical team::
+Wants to go from an alert to the machine, to the rule, to the fix, without leaving the keyboard.
+Reads dense tables, diffs, code.
+Judges the tool on its speed and its precision.
+
+== Principles
+
+An identity of its own::
+Typography, palette, grid and iconography are designed for Drydock.
+No component-library template left at its default values.
+
+Colour carries meaning::
+It is reserved for state and severity.
+No information relies on colour alone.
+
+Data first::
+Each zone has a plain noun-phrase title; hovering or focusing the title shows a tooltip that presents what the zone shows.
+A column whose meaning is not obvious also has a tooltip.
+No decorative gauge and no figure without a point of comparison: a value is displayed with its trend, its target or its deadline.
+
+From dashboard to evidence in three clicks::
+Every aggregated figure can be clicked through to the machines, rules and CVEs that make it up.
+
+The keyboard is a first-class citizen::
+Command palette, shortcuts, full navigation without a mouse.
+
+Density is a choice::
+Spacious view for reading and projection, compact view for operations.
+
+Nothing moves without a reason::
+Animations explain a change of state; they do not decorate.
+
+Light and dark::
+Both themes are designed, not derived from one another.
+
+Multilingual and multi-region::
+French and English from the first screen, date and number formats according to the user's region.
+A screen is designed with the longer text of the two languages.
+See xref:adr/0008-internationalization.adoc[].
+
+Accessible::
+WCAG 2.2 level AA conformance, verified in the Playwright tests.
+
+The documentation is part of the interface::
+It is served by Drydock, with the same visual identity, and each screen links to the page that concerns it.
+See xref:adr/0007-documentation-in-the-ui.adoc[].
+
+Fast::
+A screen is displayed in under a second on a fleet of several thousand machines.
+
+== Planned dashboards
+
+[cols="1,3"]
+|===
+|View |Question it answers
+
+|Dashboard
+|Are we more compliant and less exposed than a month ago?
+
+|Urgent items
+|What must be dealt with today, and on which machines?
+
+|Compliance
+|Where does each group stand against its baseline, and what has regressed?
+
+|Vulnerabilities
+|Which CVEs are actually exploitable in our environment?
+
+|Lifecycle
+|What reaches end of support in the next six months?
+
+|Activity
+|Who did what, and with what result?
+|===
+
+== Verification
+
+Each screen is validated in a team review against these criteria, and covered by a Playwright test that captures its rendering in both themes and in both languages.

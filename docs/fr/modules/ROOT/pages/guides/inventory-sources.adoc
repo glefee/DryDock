@@ -1,0 +1,72 @@
+= Alimenter l'inventaire depuis une source
+
+Une source d'inventaire est un référentiel que Drydock lit pour créer et tenir à jour ses machines : un inventaire Ansible, NetBox, OpenNebula ou FreeIPA.
+Drydock n'y écrit jamais.
+L'ajout d'une source demande le rôle administrateur ; la synchronisation, le rôle opérateur.
+
+== 1. Ajouter la source
+
+Dans _Inventaire_ puis _Sources_, choisissez le type et renseignez l'accès.
+
+image::source-form.png[Le formulaire d'ajout d'une source NetBox]
+
+[cols="1,2,2"]
+|===
+|Type |Accès |Ce qui est repris
+
+|Inventaire Ansible
+|Un fichier INI ou YAML chargé dans la page, ou l'adresse https du fichier brut dans une forge git, avec un jeton si le dépôt est privé.
+|Hôtes, groupes (y compris les groupes parents), `ansible_host`, `ansible_port`.
+
+|NetBox
+|L'adresse de NetBox et un jeton d'API en lecture seule. Un filtre restreint la liste, par exemple `status=active&tag=linux`.
+|Machines virtuelles, et équipements physiques sur demande. Site, rôle et cluster deviennent des groupes ; étiquettes et plateforme, des étiquettes.
+
+|OpenNebula
+|L'adresse de l'API XML-RPC, un compte et son mot de passe.
+|Machines virtuelles non terminées. Le groupe devient un groupe ; les labels, des étiquettes.
+
+|FreeIPA
+|L'adresse du serveur, un compte et son mot de passe.
+|Hôtes enrôlés. Les groupes d'hôtes deviennent des groupes.
+|===
+
+Les comptes et mots de passe qu'un inventaire Ansible contient (`ansible_user`, `ansible_password`…) ne sont ni lus ni conservés.
+Les machines créées reçoivent la clé SSH, le compte et le port choisis sur la source : Drydock se connecte toujours avec son compte dédié.
+
+Le secret d'accès est chiffré et n'est plus jamais affiché.
+Créez-le en lecture seule dans le référentiel.
+Si vous changez l'adresse de la source, Drydock redemande le secret : il ne l'envoie jamais à une adresse pour laquelle il n'a pas été saisi.
+
+L'adresse doit être en https.
+Si le certificat du référentiel est signé par une autorité privée, collez le certificat de cette autorité ; la vérification du certificat ne se désactive pas.
+
+== 2. Synchroniser
+
+Cliquez _Synchroniser_, ou choisissez une fréquence pour que Drydock le fasse seul.
+
+image::sources.png[Une source synchronisée, avec un hôte en conflit]
+
+À chaque synchronisation :
+
+* un hôte nouveau devient une machine ;
+* une machine déjà connue de la source est mise à jour, sans doublon ;
+* un hôte qui porte le nom ou l'adresse d'une machine venue d'ailleurs n'est pas importé : le conflit est affiché, à vous de renommer ou d'archiver la machine en place, ou de corriger la source ;
+* un hôte dont le nom ou l'adresse enfreint les règles de Drydock est refusé et listé.
+
+Si la source est injoignable ou refuse le secret, rien ne change : les machines restent telles que la dernière synchronisation réussie les a laissées, et l'échec est affiché.
+
+== 3. Ce qui appartient à la source
+
+Le nom, l'adresse, les étiquettes et les groupes venus de la source se corrigent dans la source.
+Dans Drydock, vous pouvez toujours ajouter vos propres étiquettes et groupes, changer le compte, le port et la clé SSH, et valider la clé d'hôte comme pour toute machine (voir xref:guides/register-machine.adoc[]).
+
+== 4. Machine disparue de la source
+
+Une machine que la source ne liste plus n'est pas supprimée.
+Elle est signalée _Absente de sa source_, puis archivée au terme du délai réglé sur la source (30 jours par défaut, 0 pour jamais).
+Si elle réapparaît, le signalement est levé ; si elle était déjà archivée, elle revient avec son historique.
+
+Une machine que vous archivez vous-même n'est pas recréée par la synchronisation suivante.
+
+Supprimer une source ne supprime pas ses machines : elles deviennent des machines enregistrées à la main.

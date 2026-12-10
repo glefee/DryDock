@@ -1,0 +1,33 @@
+= ADR 21 — Dashboards: a catalogue of queries, no free-form SQL
+
+[horizontal]
+Status:: Accepted
+Date:: 2026-12-10
+
+== Context
+
+Users want to build their own dashboards, much as in Grafana, on Drydock's data.
+A query written by a user against the internal database would bypass the rights of the API, could read encrypted secrets or sessions, and would load the database without limit.
+Several cards need the history of vulnerabilities, which Drydock did not keep: only the vulnerabilities present were known.
+
+== Decision
+
+* A card holds no query but a description: a dataset (vulnerabilities, compliance, machines, exceptions, operations, software), a measure, at most two groupings, filters and a limit.
+* The server checks the description against a catalogue written in the code (`internal/dashboard`): an unknown dataset, measure, grouping or filter is refused, and so is a visual that does not suit.
+* For each request, the server reads the facts it needs once, through fixed read-only queries, then aggregates them in Go. A request holds at most 120 card queries and a period of at most 366 days.
+* The `vuln_history` table keeps, for each machine and CVE, the date it appeared and the date it went away. It is kept up to date with every new list of vulnerabilities, in the same transaction.
+* Risk acceptances are taken as intervals: on a given day, a CVE is left out if an acceptance was in force that day.
+* A dashboard belongs to its author. It is private or shared with every user, read only. Only the author changes it; an administrator can change or delete a shared dashboard, never a private one, which answers 404 to others. Every change is logged.
+* The two default dashboards are written in the code; they can be duplicated but not changed.
+
+== Options set aside
+
+* SQL typed by the user, even on a read-only role or views: the attack surface and the risk of denial of service are too large for a security tool.
+* A generic query engine (an in-house language translated to SQL): more code to audit for little gain over the catalogue.
+* An embedded Grafana: one more component to expose, update and authenticate.
+
+== Consequences
+
+* A new measure needs a change to the code, reviewed and tested.
+* Dashboard data follow the same rights as the rest of the API: a viewer sees the same figures as on the other pages.
+* The history of vulnerabilities starts when migration 26 is deployed; it is seeded with the vulnerabilities present then.

@@ -1,0 +1,51 @@
+= Utiliser la ligne de commande
+
+Ce guide relie la commande `drydock` à un serveur Drydock.
+
+== Avant de commencer
+
+* Le binaire `drydock` est installé sur votre poste.
+* Vous pouvez vous connecter à l'interface web.
+
+== Étapes
+
+. Dans l'interface, ouvrez _Jetons d'API_ depuis votre nom en haut de page, et créez un jeton avec le rôle le plus faible qui suffit à votre usage.
+. Copiez le jeton : il ne sera plus affiché.
++
+image::api-tokens.png[Le jeton affiché à sa création]
+. Enregistrez le serveur et le jeton :
++
+[source,console]
+----
+$ drydock login -server https://drydock.example.org
+API token:
+Logged in to https://drydock.example.org as alice@example.org (operator).
+----
++
+La commande lit le jeton sur l'entrée standard, ou dans la variable `DRYDOCK_TOKEN` pour un usage automatisé.
+Elle vérifie le jeton auprès du serveur avant de l'enregistrer.
+
+. Vérifiez la liaison :
++
+[source,console]
+----
+$ drydock status
+server          https://drydock.example.org
+version         v0.2.0
+instance        769fda5f-b2bf-4532-8fab-59ac99dd5173
+schema version  2
+identity        alice@example.org
+role            operator
+----
+
+== Où est rangé le jeton
+
+Dans le fichier de configuration de votre compte, `~/.config/drydock/config.json` sous Linux, lisible par vous seul.
+`drydock` refuse de l'utiliser si d'autres comptes peuvent le lire.
+
+`drydock logout` efface le jeton de ce fichier.
+Pour qu'il ne soit plus utilisable du tout, révoquez-le dans l'interface.
+
+== Commandes disponibles
+
+Voir xref:reference/cli.adoc[].

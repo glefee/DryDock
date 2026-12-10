@@ -1,0 +1,157 @@
+= Fabrique de la documentation
+
+La documentation est traitée comme du code : elle vit dans le dépôt, se relit dans les mêmes changements que le code, et sa construction échoue quand elle est fausse.
+
+== Principes
+
+Une page, un besoin::
+Chaque page relève d'une seule des quatre familles de https://diataxis.fr/[Diátaxis].
+Le menu de navigation reprend ce découpage.
++
+[cols="1,2,2"]
+|===
+|Famille |Répond à |Exemple
+
+|Tutoriel
+|« Je débute, guidez-moi. »
+|xref:getting-started.adoc[]
+
+|Guide pratique
+|« Je veux accomplir telle tâche. »
+|Enregistrer une machine
+
+|Référence
+|« Quelle est la valeur exacte ? »
+|xref:conventions.adoc[]
+
+|Explication
+|« Pourquoi est-ce ainsi ? »
+|xref:architecture.adoc[]
+|===
+
+Les décisions sont écrites::
+Tout choix structurant fait l'objet d'une xref:adr/index.adoc[décision d'architecture] courte, datée et jamais réécrite.
+
+Les diagrammes sont du texte::
+Ils sont écrits en https://mermaid.js.org/[Mermaid] dans les pages et se relisent comme du code.
+
+La construction est stricte::
+Un renvoi cassé ou un diagramme qui ne se rend pas fait échouer `make docs`.
+
+La documentation est livrée avec le logiciel::
+Le site est embarqué dans le binaire et consultable depuis l'interface, avec la même apparence.
+Voir xref:adr/0007-documentation-in-the-ui.adoc[].
+
+Ce qui peut être généré n'est pas écrit à la main::
+Une référence recopiée finit toujours par diverger du logiciel.
+
+== Ce qui est généré
+
+[cols="2,2,1"]
+|===
+|Contenu |Source |État
+
+|Diagrammes
+|Blocs Mermaid des pages, rendus par Kroki
+|En place
+
+|Référence de l'API
+|`api/openapi.yaml`
+|En place
+
+|Référence de la ligne de commande
+|Le binaire `drydock` lui-même
+|En place
+
+|Extraits de code des pages
+|Fichiers sources du dépôt, inclus par balises
+|Itération 0
+
+|Captures d'écran
+|Playwright, par `make docs-screenshots`
+|En place
+
+|Contrôle de la rédaction
+|Règles Vale du dépôt
+|Itération 0
+|===
+
+Les captures d'écran produites par les tests d'interface garantissent que la documentation montre le logiciel tel qu'il est : un écran qui change met à jour sa capture, un écran qui disparaît casse la construction.
+
+== Captures d'écran
+
+Les captures de la documentation ne se font pas à la main : `web/screenshots/docs.spec.ts` pilote le vrai serveur et enregistre chaque écran dans les deux langues, sous `docs/<langue>/modules/ROOT/images`.
+
+[source,console]
+----
+$ make docs-screenshots
+----
+
+Chaque capture est cadrée du haut de la page jusqu'à l'élément qu'elle montre, en double définition.
+Un secret affiché à l'écran est masqué avant la capture.
+Une capture se régénère dès que l'écran qu'elle montre change.
+
+== Écrire un diagramme
+
+[source,asciidoc]
+----
+[mermaid,nom-du-diagramme]
+....
+flowchart LR
+    a[Interface] --> b[API]
+....
+----
+
+Le nom donné au bloc devient le nom du fichier image ; il est unique dans la page.
+
+Les diagrammes sont rendus par un serveur https://kroki.io/[Kroki] *local*, lancé par `make kroki-up`, et intégrés au site sous forme d'images SVG.
+Le service public `kroki.io` n'est pas utilisé : les schémas d'architecture d'un outil de sécurité ne quittent pas le poste qui construit la documentation.
+Les images du serveur sont épinglées par empreinte dans le `Makefile`.
+
+== Thème et intégration à l'interface
+
+Le site utilise un thème propre à Drydock, dans `docs/ui`.
+Il ne redéfinit ni couleur ni composant : `make docs` y copie les jetons, les styles et les polices de l'interface web, si bien que les deux ont toujours la même apparence.
+
+Les pages obéissent à la même politique de sécurité du contenu que l'interface.
+Deux extensions, dans `docs/extensions`, y veillent à la construction :
+
+* `strict-csp.js` retire les styles en ligne qu'Asciidoctor écrit dans les tableaux ;
+* `diagram-labels.js` empêche les libellés des diagrammes d'être rognés quand le navigateur n'a pas les polices du serveur Kroki.
+
+`make docs-embed` copie le site construit dans `internal/docsite/dist`, d'où le binaire l'embarque.
+Drydock le sert sous `/docs/fr/` et `/docs/en/` ; l'adresse `/docs` redirige vers la langue du navigateur.
+Le thème, la densité et la langue choisis dans l'interface s'appliquent aussi à la documentation.
+
+== Organisation
+
+[cols="1,3"]
+|===
+|Chemin |Contenu
+
+|`docs/fr`, `docs/en`
+|Les deux langues, avec la même arborescence et les mêmes noms de fichiers.
+
+|`docs/<langue>/modules/ROOT`
+|Documentation d'utilisation et d'exploitation.
+
+|`docs/<langue>/modules/dev`
+|Documentation de développement, dont cette page.
+
+|`docs/ui`, `docs/extensions`
+|Thème Drydock et extensions de construction.
+
+|`antora-playbook.fr.yml`, `antora-playbook.en.yml`
+|Configuration du site de chaque langue.
+
+|`package.json`
+|Versions épinglées d'Antora et de l'extension Kroki.
+|===
+
+== Règles de rédaction
+
+* Une phrase par ligne dans les sources AsciiDoc : les différences git restent lisibles.
+* Chaque page existe en français et en anglais, sous le même chemin. Les deux versions sont mises à jour dans le même commit ; `make docs` échoue si une page manque dans une langue.
+* Les noms de fichiers et les identifiants de diagrammes sont en anglais, pour que les adresses soient identiques d'une langue à l'autre.
+* Le code, les commentaires et les commits sont en anglais.
+* Une page décrivant un comportement pas encore livré le dit dans une note en tête.

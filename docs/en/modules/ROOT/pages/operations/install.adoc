@@ -1,0 +1,195 @@
+= Install Drydock
+
+This page installs Drydock with Docker Compose or Podman Compose, behind a TLS reverse proxy.
+Allow an hour, identity provider included.
+
+== What you need
+
+[cols="1,3"]
+|===
+|Item |Expected
+
+|Host
+|Linux, Docker 24 or later, or Podman 4.4 or later with `podman compose`. As a guide: 2 processors, 2 GiB of memory, 20 GiB of disk for a few hundred machines.
+
+|Identity provider
+|OpenID Connect: Keycloak, Microsoft Entra ID, Authentik… A confidential client, with the _authorization code_ flow, that puts the groups of the user in the ID token.
+
+|Reverse proxy
+|Terminates TLS in front of Drydock: nginx, HAProxy, Caddy, Traefik… Drydock itself only listens over HTTP, on the loopback interface.
+
+|Outbound flows
+|SSH (port 22 by default) to the managed machines; HTTPS to the identity provider and the vulnerability feeds (see xref:guides/vulnerabilities.adoc#_feeds_and_network[Feeds and network]); the mail server and the webhooks of the alerts, if any.
+|===
+
+== Verify what you install
+
+Each release publishes its binaries, their SBOMs in the CycloneDX format, a `SHA256SUMS` file and the container image.
+The checksums and the image are signed with https://www.sigstore.dev/[Sigstore], keyless: the signature proves they were produced by the release workflow of the repository, from the version tag.
+
+Verify them with https://docs.sigstore.dev/cosign/system_config/installation/[cosign] before any deployment.
+In the commands below, replace `<repository>` with the path of the Drydock repository on GitHub, `<organisation>` with its owner and `<version>` with the version, for instance `v1.0.0`.
+
+[source,shell]
+----
+# The files of the release.
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/<repository>/.github/workflows/release.yml@refs/tags/<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum --check --ignore-missing SHA256SUMS
+
+# The image, named by its digest (given in the release notes).
+cosign verify ghcr.io/<organisation>/drydock@sha256:<digest> \
+  --certificate-identity "https://github.com/<repository>/.github/workflows/release.yml@refs/tags/<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+----
+
+Always name the image by its digest, not by its tag: a tag can be moved, a digest cannot.
+
+The SBOM of the server is also attached to the image, as a signed attestation:
+
+[source,shell]
+----
+cosign verify-attestation --type cyclonedx ghcr.io/<organisation>/drydock@sha256:<digest> \
+  --certificate-identity "https://github.com/<repository>/.github/workflows/release.yml@refs/tags/<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+----
+
+== Register Drydock with the identity provider
+
+. Create a confidential client, for instance `drydock`.
+. Allowed redirect address: `https://<address of Drydock>/auth/callback`.
+. Put the groups of the user in the ID token, under the `groups` claim (or another one, to be given in `DRYDOCK_OIDC_GROUPS_CLAIM`).
+. Create three groups, or reuse existing ones: administrators, operators and viewers of Drydock.
+A user in none of them is refused.
+
+The roles are described in xref:security/access.adoc[].
+
+== Prepare the configuration
+
+Put the `deploy/compose.yaml` file of the release in a directory reserved for Drydock, readable by root only, and write a `.env` file next to it:
+
+[source,shell]
+----
+install -d -m 0700 /opt/drydock && cd /opt/drydock
+umask 077
+cat > .env <<EOF
+DRYDOCK_IMAGE=ghcr.io/<organisation>/drydock@sha256:<digest>
+DRYDOCK_DB_PASSWORD=$(openssl rand -hex 24)
+DRYDOCK_SECRET_KEY=$(openssl rand -base64 32)
+DRYDOCK_PUBLIC_URL=https://drydock.example.org
+DRYDOCK_OIDC_ISSUER=https://sso.example.org/realms/it
+DRYDOCK_OIDC_CLIENT_ID=drydock
+DRYDOCK_OIDC_CLIENT_SECRET=<client secret>
+DRYDOCK_ADMIN_GROUPS=drydock-admins
+DRYDOCK_OPERATOR_GROUPS=drydock-operators
+DRYDOCK_VIEWER_GROUPS=drydock-viewers
+EOF
+----
+
+[IMPORTANT]
+====
+`DRYDOCK_SECRET_KEY` encrypts the private SSH keys Drydock keeps.
+Without it, a database backup is useless: copy it into your secret vault *now*, apart from the backups.
+====
+
+The other variables are described in xref:security/access.adoc[].
+
+=== Internal certificate authority
+
+The image only knows the public certificate authorities.
+If the identity provider, the mail server or a webhook presents a certificate signed by an internal authority, Drydock refuses to connect to it: `x509: certificate signed by unknown authority`.
+
+Then give it the certificate store of the host, which already holds your authority:
+
+[source,shell]
+----
+install -m 0644 /etc/pki/tls/certs/ca-bundle.crt ca-certificates.crt      # RHEL family
+install -m 0644 /etc/ssl/certs/ca-certificates.crt ca-certificates.crt    # Debian family
+----
+
+then, in `compose.yaml`, under the `drydock` service:
+
+[source,yaml]
+----
+    volumes:
+      - ./ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro,Z
+----
+
+A *copy* is mounted: the `Z` option gives it an SELinux label of the container's own, without touching the system file.
+Copy it again when the store of the host changes.
+
+== Start
+
+[source,shell]
+----
+docker compose --file compose.yaml up --detach     # or: podman compose …
+docker compose --file compose.yaml ps
+----
+
+On the first start, Drydock creates its schema in the database, then writes a `drydock started` line with the schema version to its log.
+The container is reported healthy when `/readyz` answers, that is when the database is reached.
+
+The container runs without privileges: user 65532, read-only file system, no Linux capability, `no-new-privileges`.
+Only `/tmp` is writable, in memory: the vulnerability feeds are downloaded there before they are read, hence its size of 1.1 GiB at most.
+Without a writable `/tmp`, Drydock refuses to start.
+The image only holds the Drydock binary and the root certificates: no shell, no package manager.
+Drydock is only published on `127.0.0.1:8443`.
+
+== Put the reverse proxy in place
+
+The reverse proxy terminates TLS and forwards to `http://127.0.0.1:8443`.
+Example with nginx:
+
+[source,nginx]
+----
+server {
+    listen 443 ssl http2;
+    server_name drydock.example.org;
+
+    ssl_certificate     /etc/pki/tls/certs/drydock.crt;
+    ssl_certificate_key /etc/pki/tls/private/drydock.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 128m;  # the largest upload: a SCAP baseline, 128 MiB at most
+
+    location / {
+        proxy_pass http://127.0.0.1:8443;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 120s;
+    }
+}
+----
+
+For the audit log to record the address of the user and not that of the proxy, declare the proxy in `DRYDOCK_TRUSTED_PROXIES`.
+Seen from Drydock in its container, the proxy is the gateway of the Compose network:
+
+[source,shell]
+----
+docker network inspect drydock_internal --format '{{(index .IPAM.Config 0).Gateway}}'   # Docker
+podman network inspect drydock_internal --format '{{range .Subnets}}{{.Gateway}}{{end}}' # Podman
+# then, in .env:
+DRYDOCK_TRUSTED_PROXIES=<gateway>
+----
+
+Then restart Drydock (`up --detach`) and check, in _Activity_, that the last sign-in carries the address of your workstation.
+
+Only the `X-Forwarded-For` header of a declared proxy is read; Drydock takes from it the last address that is not itself a declared proxy.
+A client that writes its own header therefore cannot pass for someone else.
+
+== First access
+
+. Open `https://drydock.example.org` and sign in with an account of the administrators group.
+. Open _Settings_ and _Access_ to check the roles.
+. Create the SSH key of Drydock (_Inventory_ › _SSH keys_) and deploy its public part on the machines, with the sudo rights described in xref:security/sudo.adoc[].
+. Register a first machine: xref:guides/register-machine.adoc[].
+
+For the command line and the integrations, see xref:guides/cli.adoc[].
+
+== Next
+
+* xref:operations/operate.adoc[Operate Drydock day to day]
+* xref:operations/backup.adoc[Back up and restore]
+* xref:operations/upgrade.adoc[Upgrade]

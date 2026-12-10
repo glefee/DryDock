@@ -1,0 +1,211 @@
+#!/bin/sh
+# Drydock audit wrapper. Install as /usr/libexec/drydock/audit, owner root,
+# mode 0755, and allow it through sudo for the Drydock account only.
+#
+# It changes nothing on the system, but for the images of Podman, mounted
+# read-only while their package list is read. Its arguments are checked
+# against a closed list: nothing Drydock sends is passed to a shell.
+#
+#   audit version              print the wrapper and OpenSCAP versions
+#   audit evaluate PROFILE     read a gzipped SCAP data stream on stdin,
+#                              evaluate PROFILE, write gzipped XCCDF results
+#   audit software             list packages, services, containers, images and
+#                              the packages inside images, as tab-separated
+#                              lines under "[section]" titles
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin
+export PATH
+LC_ALL=C
+export LC_ALL
+
+PROTOCOL=1
+# Largest data stream accepted, once decompressed.
+MAX_BYTES=268435456
+
+die() {
+    echo "drydock-audit: $1" >&2
+    exit "${2:-64}"
+}
+
+[ "$(id -u)" -eq 0 ] || die "must run as root"
+
+case "${1:-}" in
+version)
+    [ "$#" -eq 1 ] || die "usage: audit version"
+    echo "drydock-audit $PROTOCOL"
+    command -v oscap >/dev/null 2>&1 || die "oscap is not installed" 69
+    oscap --version | head -n 1
+    ;;
+evaluate)
+    [ "$#" -eq 2 ] || die "usage: audit evaluate PROFILE"
+    profile=$2
+    case "$profile" in
+    "" | -* | *[!A-Za-z0-9._-]*) die "invalid profile" ;;
+    esac
+    [ "${#profile}" -le 255 ] || die "invalid profile"
+    command -v oscap >/dev/null 2>&1 || die "oscap is not installed" 69
+
+    dir=$(mktemp -d /var/tmp/drydock-audit.XXXXXXXX)
+    trap 'rm -rf -- "$dir"' EXIT
+    trap 'exit 130' HUP INT TERM
+
+    gzip -dc | head -c "$((MAX_BYTES + 1))" >"$dir/content.xml"
+    [ "$(stat -c %s "$dir/content.xml")" -le "$MAX_BYTES" ] || die "content too large" 65
+
+    # oscap exits 2 when rules fail: that is a result, not an error.
+    status=0
+    oscap xccdf eval --profile "$profile" --results "$dir/results.xml" "$dir/content.xml" \
+        >/dev/null 2>"$dir/errors" || status=$?
+    if [ "$status" -ne 0 ] && [ "$status" -ne 2 ] || [ ! -s "$dir/results.xml" ]; then
+        head -c 2000 "$dir/errors" >&2
+        die "evaluation failed" 70
+    fi
+    gzip -c "$dir/results.xml"
+    ;;
+software)
+    [ "$#" -eq 1 ] || die "usage: audit software"
+    echo "drydock-software $PROTOCOL"
+    if [ -r /etc/os-release ]; then
+        echo "[os]"
+        sed -n 's/^ID=/id=/p; s/^VERSION_ID=/version=/p' /etc/os-release | tr -d "\"'" | head -n 2
+    fi
+    echo "[kernel]"
+    uname -r
+    # Whether the machine waits for a reboot, and which services run old code.
+    if command -v needs-restarting >/dev/null 2>&1; then
+        status=0
+        reboot=$(timeout 60 needs-restarting -r 2>/dev/null) || status=$?
+        case "$status" in
+        0) echo "[reboot]"; echo no ;;
+        1)
+            echo "[reboot]"
+            echo yes
+            echo "[reboot packages]"
+            printf '%s\n' "$reboot" | sed -n 's/^ *\* *//p' | head -n 200
+            ;;
+        esac
+        echo "[restart services]"
+        timeout 120 needs-restarting -s 2>/dev/null | head -n 500 || true
+    elif [ -d /run ] && command -v dpkg-query >/dev/null 2>&1; then
+        echo "[reboot]"
+        if [ -e /run/reboot-required ]; then echo yes; else echo no; fi
+        if [ -r /run/reboot-required.pkgs ]; then
+            echo "[reboot packages]"
+            head -n 200 /run/reboot-required.pkgs
+        fi
+        if command -v needrestart >/dev/null 2>&1; then
+            echo "[restart services]"
+            timeout 120 needrestart -b -r l 2>/dev/null | sed -n 's/^NEEDRESTART-SVC: *//p' | head -n 500 || true
+        fi
+    fi
+    if command -v rpm >/dev/null 2>&1; then
+        echo "[packages rpm]"
+        rpm -qa --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n' || true
+    fi
+    if command -v dpkg-query >/dev/null 2>&1; then
+        echo "[packages deb]"
+        # shellcheck disable=SC2016 # dpkg-query expands these fields itself
+        dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${Version}\t${Architecture}\t${source:Package}\n' | sed -n 's/^ii \t//p' || true
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+        echo "[services running]"
+        systemctl list-units --type=service --state=running --no-legend --plain --no-pager | cut -d ' ' -f 1 || true
+        echo "[services enabled]"
+        systemctl list-unit-files --type=service --state=enabled --no-legend --plain --no-pager | cut -d ' ' -f 1 || true
+    fi
+    for engine in podman docker; do
+        command -v "$engine" >/dev/null 2>&1 || continue
+        # A docker client without a running daemon lists nothing.
+        "$engine" version >/dev/null 2>&1 || continue
+        echo "[engine $engine]"
+        "$engine" version --format '{{.Client.Version}}' 2>/dev/null | head -n 1 || true
+        echo "[containers $engine]"
+        "$engine" ps --all --no-trunc --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}' 2>/dev/null || true
+        echo "[images $engine]"
+        "$engine" images --no-trunc --format '{{.ID}}\t{{.Repository}}\t{{.Tag}}\t{{.Digest}}' 2>/dev/null || true
+    done
+
+    # Rootless Podman: the containers of each account that has a session. The
+    # listing runs as that account, never as root, with an empty environment.
+    if command -v podman >/dev/null 2>&1 && command -v runuser >/dev/null 2>&1; then
+        for run in /run/user/[0-9]*; do
+            [ -d "$run" ] || continue
+            uid=${run#/run/user/}
+            [ "$uid" -gt 0 ] 2>/dev/null || continue
+            [ -d "$run/containers" ] || [ -d "$run/libpod" ] || continue
+            entry=$(getent passwd "$uid") || continue
+            name=${entry%%:*}
+            home=$(printf '%s' "$entry" | cut -d : -f 6)
+            case "$name" in
+            "" | *[!a-z0-9_-]*) continue ;;
+            esac
+            as_user() {
+                (cd / && timeout 30 runuser -u "$name" -- env -i PATH="$PATH" HOME="$home" XDG_RUNTIME_DIR="$run" "$@") 2>/dev/null || true
+            }
+            echo "[containers podman user $name]"
+            as_user podman ps --all --no-trunc --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}'
+            echo "[images podman user $name]"
+            as_user podman images --no-trunc --format '{{.ID}}\t{{.Repository}}\t{{.Tag}}\t{{.Digest}}'
+        done
+    fi
+
+    # Packages inside the images of root's Podman. Each image is mounted
+    # read-only for the time it takes to read its package database, and
+    # nothing in it is executed. An image is hostile content: a path is read
+    # only if it resolves to a regular file inside the mount, so that a link
+    # in the image cannot make root read a file of the machine.
+    if command -v podman >/dev/null 2>&1; then
+        inside() {
+            real=$(realpath -e -- "$mnt/$1" 2>/dev/null) || return 1
+            case "$real" in
+            "$mnt"/*) [ -f "$real" ] ;;
+            *) return 1 ;;
+            esac
+        }
+        podman images --no-trunc --format '{{.ID}}' 2>/dev/null | sort -u | head -n 50 | while read -r id; do
+            case "$id" in
+            sha256:*[!0-9a-f]* | "") continue ;;
+            sha256:*) ;;
+            *) continue ;;
+            esac
+            mnt=$(podman image mount "$id" 2>/dev/null) || continue
+            case "$mnt" in
+            /*) ;;
+            *) continue ;;
+            esac
+            if inside etc/os-release; then
+                echo "[image-os podman $id]"
+                head -c 65536 "$real" | sed -n 's/^ID=/id=/p; s/^VERSION_ID=/version=/p' | tr -d "\"'" | head -n 2
+            fi
+            if inside var/lib/dpkg/status; then
+                echo "[image-packages podman $id deb]"
+                head -c 33554432 "$real" | awk '
+                    function flush() { if (pkg != "" && ok) print pkg "\t" ver "\t" arch "\t" src; pkg = ver = arch = src = ""; ok = 0 }
+                    /^$/ { flush(); next }
+                    /^Package: / { pkg = substr($0, 10) }
+                    /^Status: / { ok = ($0 == "Status: install ok installed") }
+                    /^Version: / { ver = substr($0, 10) }
+                    /^Architecture: / { arch = substr($0, 15) }
+                    /^Source: / { src = $2 }
+                    END { flush() }' | head -n 20000
+            elif inside lib/apk/db/installed; then
+                echo "[image-packages podman $id apk]"
+                head -c 33554432 "$real" | awk '
+                    function flush() { if (pkg != "") print pkg "\t" ver "\t" arch "\t" src; pkg = ver = arch = src = "" }
+                    /^$/ { flush(); next }
+                    /^P:/ { pkg = substr($0, 3) }
+                    /^V:/ { ver = substr($0, 3) }
+                    /^A:/ { arch = substr($0, 3) }
+                    /^o:/ { src = substr($0, 3) }
+                    END { flush() }' | head -n 20000
+            fi
+            podman image unmount "$id" >/dev/null 2>&1 || true
+        done
+    fi
+    echo "[end]"
+    ;;
+*)
+    die "unknown operation"
+    ;;
+esac
