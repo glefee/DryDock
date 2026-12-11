@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { getAuthentication, getMail, getSettings, type Authentication, type MailSettings, type Settings } from '../api/client'
-import StatusMark, { type StatusLevel } from '../components/StatusMark.vue'
+import type { StatusLevel } from '../components/StatusMark.vue'
 import TitleHint from '../components/TitleHint.vue'
 import { useI18n, type MessageKey } from '../i18n'
 import { useSession } from '../session'
@@ -56,6 +56,7 @@ const general = computed<Entry[]>(() => [
   {
     to: '/settings/compliance',
     name: 'settings.target',
+    level: settings.value ? 'good' : undefined,
     status: settings.value ? `${settings.value.complianceTarget} %` : '',
   },
 ])
@@ -72,6 +73,7 @@ const security = computed<Entry[]>(() => {
     {
       to: '/settings/authentication',
       name: 'settings.authentication',
+      level: a ? 'good' : undefined,
       status: a ? [...methods, `${a.sessions.lifetimeHours} h / ${a.sessions.idleMinutes} min`].join(' · ') : '',
       badge: pending ? t('settings.menu.pending', { count: pending }) : undefined,
     },
@@ -79,7 +81,7 @@ const security = computed<Entry[]>(() => {
       to: '/settings/authentication/ldap',
       name: 'auth.ldap',
       sub: true,
-      level: a?.ldap.configured ? 'good' : undefined,
+      level: a ? (a.ldap.configured ? 'good' : 'warning') : undefined,
       status: a ? (a.ldap.configured && a.ldap.urls?.[0] ? host(a.ldap.urls[0]) : t('settings.menu.off')) : '',
     },
     {
@@ -115,14 +117,13 @@ if (session.can('admin')) void load()
               :to="entry.to"
               :class="{ sub: entry.sub }"
               :aria-current="route.path === entry.to ? 'page' : undefined"
+              :title="entry.status || undefined"
               :data-testid="`settings-menu-${entry.to.split('/').pop()}`"
             >
               <span class="settings-side-name">{{ t(entry.name) }}</span>
               <span v-if="entry.badge" class="settings-side-badge mono">{{ entry.badge }}</span>
-              <span class="settings-side-status">
-                <StatusMark v-if="entry.level" :level="entry.level" />
-                {{ entry.status }}
-              </span>
+              <span v-if="entry.level" class="settings-side-dot" :class="entry.level" aria-hidden="true"></span>
+              <span class="settings-side-status visually-hidden">{{ entry.status }}</span>
             </RouterLink>
           </li>
         </ul>

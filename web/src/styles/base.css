@@ -2496,10 +2496,10 @@ details.data table {
 }
 
 .settings-side a {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px var(--s2);
-  padding: var(--s2) var(--s4);
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s4) var(--s2) calc(var(--s4) - 4px);
   border-inline-start: 4px solid transparent;
   color: inherit;
   text-decoration: none;
@@ -2516,18 +2516,35 @@ details.data table {
 }
 
 .settings-side a.sub {
-  padding-inline-start: calc(var(--s4) * 2);
+  padding-inline-start: calc(var(--s4) * 2 - 4px);
 }
 
-.settings-side-status {
-  grid-column: 1 / -1;
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: var(--ink-2);
+.settings-side-name {
+  flex: 1;
+}
+
+.settings-side-dot {
+  inline-size: 10px;
+  block-size: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--status-good);
+}
+
+.settings-side-dot.warning {
+  background: var(--status-warning);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .settings-side-badge {
-  align-self: center;
   padding: 0 5px;
   border: 1px solid var(--ink);
   font-size: 0.72rem;

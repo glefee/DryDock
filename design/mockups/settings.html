@@ -13,13 +13,14 @@
     .side h2 { margin: 0; padding: var(--s3) var(--s4); border-block-end: 1px solid var(--rule); }
     .side ul { list-style: none; margin: 0; padding: 0; }
     .side .group { padding: var(--s3) var(--s4) var(--s1); }
-    .side a { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s2); padding: var(--s2) var(--s4); text-decoration: none; border-inline-start: 4px solid transparent; }
+    .side a { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4) var(--s2) calc(var(--s4) - 4px); text-decoration: none; border-inline-start: 4px solid transparent; }
     .side a:hover { background: var(--paper); }
     .side a[aria-current] { border-inline-start-color: var(--ink); background: var(--paper); font-weight: 650; }
-    .side a.sub { padding-inline-start: calc(var(--s4) + var(--s4)); }
-    .side .name { font-size: 0.95rem; }
-    .side .status { grid-column: 1 / -1; font-size: 0.8rem; color: var(--ink-2); font-weight: 400; }
-    .side .badge { font-family: var(--font-mono); font-size: 0.72rem; border: 1px solid var(--ink); padding: 0 5px; align-self: center; background: var(--paper-raised); }
+    .side a.sub { padding-inline-start: calc(var(--s4) * 2 - 4px); }
+    .side .name { flex: 1; font-size: 0.95rem; }
+    .side .dot { inline-size: 10px; block-size: 10px; flex: none; border-radius: 50%; background: var(--status-good); }
+    .side .dot.warning { background: var(--status-warning); }
+    .side .badge { font-family: var(--font-mono); font-size: 0.72rem; border: 1px solid var(--ink); padding: 0 5px; background: var(--paper-raised); }
     .side .foot { padding: var(--s3) var(--s4); border-block-start: 1px solid var(--rule); font-size: 0.8rem; color: var(--ink-2); }
     .content .zone:first-child { padding-block-start: 0; }
   </style>
@@ -60,12 +61,12 @@
       <h2 id="side-title" class="label"><span class="term" data-tip="Réglages de l'instance, réservés aux administrateurs ; chaque changement est inscrit au journal d'audit.">Réglages de l'instance</span></h2>
       <ul>
         <li class="group label">Général</li>
-        <li><a href="?state=general" data-current="general"><span class="name">Sorties réseau</span><span class="status"><span class="mark good"></span>adresses publiques, en HTTPS</span></a></li>
-        <li><a href="?state=general" data-current="general"><span class="name">Objectif de conformité</span><span class="status">90 %</span></a></li>
+        <li><a href="?state=general" data-current="general" title="adresses publiques, en HTTPS"><span class="name">Sorties réseau</span><span class="dot" aria-hidden="true"></span></a></li>
+        <li><a href="?state=general" data-current="general" title="90 %"><span class="name">Objectif de conformité</span><span class="dot" aria-hidden="true"></span></a></li>
         <li class="group label">Sécurité</li>
-        <li><a href="?state=auth" data-current="auth"><span class="name">Authentification</span><span class="badge">1 en attente</span><span class="status">OpenID Connect · comptes internes · 8 h / 30 min</span></a></li>
-        <li><a href="#" class="sub"><span class="name">Annuaire LDAP</span><span class="status"><span class="mark good"></span>annuaire.exemple.fr</span></a></li>
-        <li><a href="#"><span class="name">Messagerie</span><span class="status"><span class="mark warning"></span>non configurée : pas d'avis de sécurité</span></a></li>
+        <li><a href="?state=auth" data-current="auth" title="OpenID Connect · comptes internes · 8 h / 30 min"><span class="name">Authentification</span><span class="badge">1 en attente</span><span class="dot" aria-hidden="true"></span></a></li>
+        <li><a href="#" class="sub" title="annuaire.exemple.fr"><span class="name">Annuaire LDAP</span><span class="dot" aria-hidden="true"></span></a></li>
+        <li><a href="#" title="non configurée : pas d'avis de sécurité"><span class="name">Messagerie</span><span class="dot warning" aria-hidden="true"></span></a></li>
       </ul>
       <p class="foot">Chaque changement est inscrit au journal d'audit.</p>
     </nav>
