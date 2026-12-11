@@ -39,7 +39,8 @@ test('tells which machines wait for a reboot and which releases are no longer ma
   // Its Grafana image is built on Alpine 3.20, no longer maintained in the frozen dates.
   await expect(row).toContainText('Image docker.io/grafana/grafana:11.3.0 (alpine 3.20.3) : Plus maintenue')
   await expect(page.getByTestId('lifecycle-summary')).toContainText('machine')
-  await expect(page.getByTestId('lifecycle-summary')).toContainText('image hors support')
+  // The summary counts every machine of the bench, not this one only.
+  await expect(page.getByTestId('lifecycle-summary')).toContainText(/images? hors support/)
 })
 
 test('updates the packages that have a security fix, as a remediation', async ({ page }) => {
