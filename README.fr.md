@@ -16,6 +16,28 @@ Il n'a besoin d'aucun agent : un compte SSH dédié et quelques règles sudo lim
 - **Chaque correctif se lit avant de s'exécuter.** Une remédiation applique exactement le playbook affiché à l'écran, identifié par son empreinte SHA-256.
 - **Conçu pour être audité.** Drydock évalue sa propre machine hôte et publie son modèle de menaces. Son journal d'audit révèle toute altération.
 
+## Drydock n'est pas un SIEM
+
+Un SIEM (Splunk, Elastic, Wazuh, QRadar…) avale les journaux des machines et y cherche les traces d'une attaque. Il sert à voir ce qui se passe, au moment où ça se passe.
+
+Drydock ne lit aucun journal. Il regarde comment les machines sont configurées et ce qui est installé dessus, et il pose des questions plus terre à terre. Ce serveur respecte-t-il le guide de l'ANSSI ? A-t-il un paquet avec une faille déjà exploitée ? Sa version de Rocky est-elle encore maintenue ? Attend-il un redémarrage depuis trois semaines ? Ensuite, il aide à corriger, et il vérifie que ça ne revient pas.
+
+L'un ne remplace pas l'autre. Drydock enverra d'ailleurs ses événements au SIEM : c'est prévu, en syslog et au format OCSF.
+
+## Pourquoi pas un outil qui existe déjà
+
+Chaque morceau du problème a déjà de bons outils. Greenbone ou Nessus trouvent les failles, mais la correction se fait ailleurs. Ansible applique très bien une configuration, sans dire si vous êtes conforme ni depuis quand vous ne l'êtes plus. OpenSCAP mesure la conformité, mais seul, il le fait une machine à la fois. Les plateformes à agent font beaucoup, à condition d'installer un agent partout, de le tenir à jour et de lui faire confiance.
+
+Drydock recolle ces morceaux, sans rien ajouter sur les machines :
+
+- il mesure avec les référentiels officiels (ANSSI BP-028, CIS, STIG) grâce à OpenSCAP, souvent déjà présent ;
+- il commence par les failles vraiment exploitées (CISA KEV, EPSS), pas par les plus gros scores CVSS ;
+- il corrige avec le code Ansible du référentiel, que vous lisez avant : c'est exactement celui-là qui s'exécute ;
+- personne ne décide seul d'une exception : une dérogation ou un risque accepté demande un deuxième avis ;
+- il passe par SSH, avec un compte sans privilèges et quelques règles sudo, jamais en root.
+
+Et il tourne chez vous, sans cloud ni licence par machine : c'est un logiciel libre, sous AGPL.
+
 ## Fonctionnalités
 
 | Domaine | Ce que fait Drydock |

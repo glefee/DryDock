@@ -16,6 +16,28 @@ It needs no agent: a dedicated SSH account and a few sudo rules restricted to th
 - **Every fix is readable before it runs.** A remediation applies the exact playbook shown on screen, identified by its SHA-256 fingerprint.
 - **Built to be audited.** Drydock evaluates its own host and has a published threat model. It also keeps a tamper-evident audit log.
 
+## Drydock is not a SIEM
+
+A SIEM (Splunk, Elastic, Wazuh, QRadar…) swallows the logs of your machines and looks in them for traces of an attack. It shows you what is happening, while it happens.
+
+Drydock reads no logs. It looks at how the machines are configured and at what is installed on them, and it asks more down-to-earth questions. Does this server follow the ANSSI guide? Does it run a package with a flaw that is already exploited? Is its Rocky release still maintained? Has it been waiting three weeks for a reboot? Then it helps you fix it, and checks that it does not come back.
+
+One does not replace the other. Drydock will in fact send its events to your SIEM: syslog and OCSF output is planned.
+
+## Why not a tool that already exists
+
+Each piece of the problem already has good tools. Greenbone or Nessus find the flaws, but fixing them happens somewhere else. Ansible applies a configuration very well, without telling you whether you are compliant, or since when you are not. OpenSCAP measures compliance, but on its own, one machine at a time. Agent-based platforms do a lot, as long as you install an agent everywhere, keep it up to date and trust it.
+
+Drydock puts those pieces back together, without adding anything to the machines:
+
+- it measures against official baselines (ANSSI BP-028, CIS, STIG) with OpenSCAP, which is often already there;
+- it starts with the flaws that are actually exploited (CISA KEV, EPSS), not with the highest CVSS scores;
+- it fixes with the Ansible code of the baseline, which you read first: that exact code is what runs;
+- nobody decides an exception alone: a waiver or an accepted risk needs a second opinion;
+- it goes through SSH, with an unprivileged account and a few sudo rules, never as root.
+
+And it runs on your premises, with no cloud and no per-machine licence: it is free software, under the AGPL.
+
 ## Features
 
 | Area | What Drydock does |
