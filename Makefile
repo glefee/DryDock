@@ -324,10 +324,12 @@ docs-theme:
 	@cp web/src/assets/fonts/*.woff2 docs/ui/assets/fonts/
 	@cp web/public/favicon.svg docs/ui/favicon.svg
 
+# Set DOCS_BASE_URL to build the sites for a public address, such as GitHub Pages.
 .PHONY: docs
 docs: node_modules docs-parity docs-theme ## Build the documentation sites into build/site/<lang> (needs kroki-up)
 	@for lang in $(DOCS_LANGS); do \
-		npx antora --attribute kroki-server-url=http://127.0.0.1:$(KROKI_PORT) antora-playbook.$$lang.yml || exit 1; \
+		npx antora --attribute kroki-server-url=http://127.0.0.1:$(KROKI_PORT) $(if $(DOCS_BASE_URL),--url $(DOCS_BASE_URL)/$$lang) \
+			antora-playbook.$$lang.yml || exit 1; \
 	done
 
 .PHONY: docs-embed
