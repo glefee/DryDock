@@ -22,6 +22,8 @@ type localApp struct {
 	t       *testing.T
 	db      *store.Store
 	handler http.Handler
+	// enrolledCode is the code the last enrollment used.
+	enrolledCode string
 }
 
 func newLocalApp(t *testing.T) *localApp {
@@ -75,7 +77,8 @@ func (a *localApp) enroll(link, password string) []byte {
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	finish := map[string]string{"token": token, "password": password, "code": auth.TOTPCode(secret, time.Now())}
+	a.enrolledCode = auth.TOTPCode(secret, time.Now())
+	finish := map[string]string{"token": token, "password": password, "code": a.enrolledCode}
 	if rec := a.send(nil, http.MethodPost, "/auth/enroll/finish", finish); rec.Code != http.StatusNoContent {
 		a.t.Fatalf("enroll finish: %d %s", rec.Code, rec.Body)
 	}
@@ -134,7 +137,7 @@ func TestLocalAccountsFromRecoveryToFourEyes(t *testing.T) {
 
 	// The code the enrollment used is spent.
 	rec := a.send(nil, http.MethodPost, "/auth/password", map[string]string{"username": "Alice", "password": password})
-	replay := a.send([]*http.Cookie{cookie(rec, "drydock_challenge")}, http.MethodPost, "/auth/second-factor", map[string]string{"code": auth.TOTPCode(aliceSecret, time.Now())})
+	replay := a.send([]*http.Cookie{cookie(rec, "drydock_challenge")}, http.MethodPost, "/auth/second-factor", map[string]string{"code": a.enrolledCode})
 	if replay.Code != http.StatusUnauthorized {
 		t.Errorf("replayed code: %d", replay.Code)
 	}
