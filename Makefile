@@ -80,6 +80,8 @@ release: docs-embed web-build ## Build the release files into dist/: binaries, S
 sbom: web/node_modules ## Write the CycloneDX SBOMs of the server and of the web interface into dist/ (after release)
 	@mkdir -p dist
 	$(CYCLONEDX_GOMOD) bin -json -licenses -version $(VERSION) -output dist/drydock-$(VERSION).go.cdx.json dist/drydock-$(VERSION)-linux-amd64
+	@jq '.metadata.component.licenses = [{"license": {"id": "AGPL-3.0-only"}}]' dist/drydock-$(VERSION).go.cdx.json > dist/sbom.tmp && \
+		mv dist/sbom.tmp dist/drydock-$(VERSION).go.cdx.json
 	cd web && npx --no-install cyclonedx-npm --omit dev --output-format JSON --output-reproducible \
 		--output-file ../dist/drydock-$(VERSION).web.cdx.json
 
