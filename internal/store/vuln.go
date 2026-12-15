@@ -87,9 +87,6 @@ func (s *Store) ReplaceAdvisories(ctx context.Context, feed string, ecosystems [
 		return fmt.Errorf("replace advisories: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `DELETE FROM advisories WHERE feed = $1`, feed); err != nil {
-		return fmt.Errorf("replace advisories: %w", err)
-	}
 	rows := make([][]any, 0, len(advisories))
 	var packages [][]any
 	for _, a := range advisories {
@@ -106,9 +103,31 @@ func (s *Store) ReplaceAdvisories(ctx context.Context, feed string, ecosystems [
 			packages = append(packages, []any{a.ID, p.Ecosystem, p.Package, p.Introduced, p.Fixed})
 		}
 	}
-	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"advisories"},
+	// The advisories still listed are updated in place, so that their findings
+	// stay until the next match; only those withdrawn take their findings away.
+	if _, err := tx.Exec(ctx, `CREATE TEMPORARY TABLE incoming (LIKE advisories) ON COMMIT DROP`); err != nil {
+		return fmt.Errorf("replace advisories: %w", err)
+	}
+	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"incoming"},
 		[]string{"id", "feed", "summary", "details", "url", "severity", "score", "published", "cves"}, pgx.CopyFromRows(rows)); err != nil {
 		return fmt.Errorf("replace advisories: %w", mapConstraint(err))
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM advisories a WHERE a.feed = $1 AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i.id = a.id)`, feed); err != nil {
+		return fmt.Errorf("replace advisories: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM advisory_packages p USING advisories a WHERE a.id = p.advisory_id AND a.feed = $1`, feed); err != nil {
+		return fmt.Errorf("replace advisories: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO advisories SELECT * FROM incoming
+		ON CONFLICT (id) DO UPDATE SET summary = EXCLUDED.summary, details = EXCLUDED.details, url = EXCLUDED.url,
+		       severity = EXCLUDED.severity, score = EXCLUDED.score, published = EXCLUDED.published, cves = EXCLUDED.cves
+		WHERE advisories.feed = EXCLUDED.feed`)
+	if err != nil {
+		return fmt.Errorf("replace advisories: %w", mapConstraint(err))
+	}
+	if tag.RowsAffected() != int64(len(rows)) {
+		return fmt.Errorf("replace advisories: %w", ErrConflict)
 	}
 	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"advisory_packages"},
 		[]string{"advisory_id", "ecosystem", "package", "introduced", "fixed"}, pgx.CopyFromRows(packages)); err != nil {
