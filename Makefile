@@ -29,6 +29,8 @@ DOCS_PORT ?= 8081
 
 CONTAINER ?= podman
 IMAGE ?= drydock:$(VERSION)
+# Podman writes OCI images by default, which drop the HEALTHCHECK; Docker needs no flag.
+IMAGE_FORMAT = $(if $(findstring podman,$(CONTAINER)),--format docker)
 
 DB_CONTAINER := drydock-db
 DB_PORT ?= 54329
@@ -61,7 +63,7 @@ web-build: web/node_modules ## Compile the web interface into internal/webui/dis
 
 .PHONY: image
 image: docs-embed ## Build the container image, documentation included
-	$(CONTAINER) build --format docker --build-arg VERSION=$(VERSION) --tag $(IMAGE) .
+	$(CONTAINER) build $(IMAGE_FORMAT) --build-arg VERSION=$(VERSION) --tag $(IMAGE) .
 
 .PHONY: release
 release: docs-embed web-build ## Build the release files into dist/: binaries, SBOMs and their checksums
