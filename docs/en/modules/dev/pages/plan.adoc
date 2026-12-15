@@ -55,7 +55,7 @@ Stories::
 * Test environment described above: target machines and OpenID provider.
 * API and command-line references generated in the documentation. See xref:documentation.adoc[]. _(done)_
 * Prose checking with Vale.
-* Continuous integration: formatting, linters, tests, `govulncheck`, Playwright, documentation build. GitHub Actions workflow written, to be validated once the repository is hosted.
+* Continuous integration: formatting, linters, tests, `govulncheck`, Playwright, documentation build. _(done: GitHub Actions on github.com/glefee/DryDock, with CodeQL, Scorecard and Dependabot)_
 
 Decisions to make at kickoff::
 * Go module path, once the repository hosting is settled. The repository is local for now.

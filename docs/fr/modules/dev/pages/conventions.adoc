@@ -98,3 +98,22 @@ Les messages suivent https://www.conventionalcommits.org/fr/v1.0.0/[Conventional
 == Versions
 
 Les versions suivent https://semver.org/lang/fr/[SemVer 2.0].
+Une version se publie en poussant un tag `v<version>` : le flux `release.yml` construit, signe et publie les binaires et l'image, et `pages.yml` met en ligne la documentation sur GitHub Pages.
+
+[#github]
+== Flux GitHub
+
+[cols="1,3"]
+|===
+|Flux |Rôle
+
+|`ci.yml` |À chaque push et pull request : `make check`, tests PostgreSQL, documentation, Playwright, image.
+|`codeql.yml` |Analyse CodeQL du Go, du TypeScript et des flux eux-mêmes, chaque semaine et à chaque changement.
+|`scorecard.yml` |Note OpenSSF Scorecard des pratiques du dépôt, publiée avec le badge du README.
+|`dependency-review.yml` |Refuse une pull request qui ajoute une dépendance vulnérable.
+|`release.yml` |Sur un tag `v*` : binaires, SBOM, sommes signées, image signée sur `ghcr.io`.
+|`pages.yml` |Sur un tag `v*` : documentation en ligne.
+|===
+
+Dependabot propose chaque semaine les mises à jour Go, npm, des actions et des images, regroupées par écosystème.
+Les actions sont épinglées par empreinte de commit, avec la version en commentaire, et chaque flux ne reçoit que les droits dont il a besoin.

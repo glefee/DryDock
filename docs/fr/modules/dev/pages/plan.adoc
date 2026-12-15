@@ -55,7 +55,7 @@ Récits::
 * Environnement de test décrit ci-dessus : machines cibles et fournisseur OpenID.
 * Références de l'API et de la ligne de commande générées dans la documentation. Voir xref:documentation.adoc[]. _(fait)_
 * Contrôle de la rédaction avec Vale.
-* Intégration continue : format, linters, tests, `govulncheck`, Playwright, construction de la doc. Flux GitHub Actions écrit, à valider lorsque le dépôt sera hébergé.
+* Intégration continue : format, linters, tests, `govulncheck`, Playwright, construction de la doc. _(fait : GitHub Actions sur github.com/glefee/DryDock, avec CodeQL, Scorecard et Dependabot)_
 
 Décisions à prendre au cadrage::
 * Chemin du module Go, lorsque l'hébergement du dépôt sera arrêté. Le dépôt est local pour l'instant.

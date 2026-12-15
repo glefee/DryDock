@@ -98,3 +98,22 @@ Messages follow https://www.conventionalcommits.org/en/v1.0.0/[Conventional Comm
 == Versions
 
 Versions follow https://semver.org/[SemVer 2.0].
+A release is published by pushing a `v<version>` tag: the `release.yml` workflow builds, signs and publishes the binaries and the image, and `pages.yml` puts the documentation online on GitHub Pages.
+
+[#github]
+== GitHub workflows
+
+[cols="1,3"]
+|===
+|Workflow |Role
+
+|`ci.yml` |On every push and pull request: `make check`, PostgreSQL tests, documentation, Playwright, image.
+|`codeql.yml` |CodeQL analysis of the Go, the TypeScript and the workflows themselves, weekly and on every change.
+|`scorecard.yml` |OpenSSF Scorecard rating of the repository practices, published with the README badge.
+|`dependency-review.yml` |Rejects a pull request that adds a vulnerable dependency.
+|`release.yml` |On a `v*` tag: binaries, SBOMs, signed checksums, signed image on `ghcr.io`.
+|`pages.yml` |On a `v*` tag: online documentation.
+|===
+
+Dependabot proposes the Go, npm, action and image updates every week, grouped by ecosystem.
+Actions are pinned by commit hash, with the version in a comment, and each workflow gets only the permissions it needs.
