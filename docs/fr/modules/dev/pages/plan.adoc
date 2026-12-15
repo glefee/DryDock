@@ -246,7 +246,7 @@ Récits::
 Objectif:: Une version installable par un tiers, vérifiée de bout en bout.
 
 Récits::
-* Image de conteneur Docker publiée et signée, exécution sans privilèges. _(fait : signée par cosign sans clé à la publication, utilisateur 65532, système de fichiers en lecture seule ; publication à valider sur la première version)_
+* Image de conteneur Docker publiée et signée, exécution sans privilèges. _(fait : signée par cosign sans clé à la publication, utilisateur 65532, système de fichiers en lecture seule ; publiée avec la v0.1.0 sur `ghcr.io/glefee/drydock`, signature et attestation du SBOM vérifiées)_
 * Versions signées, SBOM publié. _(fait : binaires reproductibles, `SHA256SUMS`, SBOM CycloneDX Go et web)_
 * Revue complète du modèle de menaces et test d'intrusion interne. _(fait pour la revue : chaque règle a son contrôle et son test, voir xref:ROOT:security/threat-model.adoc[] ; le test d'intrusion par un tiers reste à mener)_
 * Drydock audité par lui-même : rapport OpenSCAP et CVE de sa propre installation. _(fait, voir xref:ROOT:operations/self-audit.adoc[])_

@@ -246,7 +246,7 @@ To check together::
 Goal:: A version a third party can install, verified end to end.
 
 Stories::
-* Docker container image published and signed, unprivileged execution. _(done: signed keyless by cosign on publication, user 65532, read-only file system; publication to be validated on the first release)_
+* Docker container image published and signed, unprivileged execution. _(done: signed keyless by cosign on publication, user 65532, read-only file system; published with v0.1.0 on `ghcr.io/glefee/drydock`, signature and SBOM attestation verified)_
 * Signed releases, published SBOM. _(done: reproducible binaries, `SHA256SUMS`, CycloneDX SBOMs for Go and the web)_
 * Full review of the threat model and internal penetration test. _(done for the review: each rule has its control and test, see xref:ROOT:security/threat-model.adoc[]; a penetration test by a third party is still to be run)_
 * Drydock audited by itself: OpenSCAP and CVE report of its own installation. _(done, see xref:ROOT:operations/self-audit.adoc[])_
