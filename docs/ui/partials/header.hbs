@@ -1,6 +1,6 @@
 <header class="titleblock">
   <div class="tb-top">
-    <a class="brand" href="/" aria-label="Drydock">
+    <a class="brand" href="{{#if page.attributes.public-site}}{{{siteRootPath}}}/../index.html{{else}}/{{/if}}" aria-label="Drydock">
       <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M2 4v22h26V4" stroke-linecap="square"/>
         <path d="M7 9h16l-2.5 9h-11z" fill="currentColor" stroke-linejoin="round"/>
@@ -30,6 +30,7 @@
     </div>
   </div>
 
+  {{#unless page.attributes.public-site}}
   <nav class="nav" aria-label="{{t 'nav.aria'}}">
     <a href="/dashboard"><span class="mono">01</span><span>{{t 'nav.dashboard'}}</span></a>
     <a href="/urgent"><span class="mono">02</span><span>{{t 'nav.urgent'}}</span></a>
@@ -40,6 +41,7 @@
     <a href="/activity"><span class="mono">07</span><span>{{t 'nav.activity'}}</span></a>
     <a href="{{{siteRootPath}}}/drydock/" aria-current="page"><span class="mono">08</span><span>{{t 'nav.docs'}}</span></a>
   </nav>
+  {{/unless}}
 </header>
 <dialog
   id="docs-search"

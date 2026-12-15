@@ -329,7 +329,7 @@ docs-theme:
 .PHONY: docs
 docs: node_modules docs-parity docs-theme ## Build the documentation sites into build/site/<lang> (needs kroki-up)
 	@for lang in $(DOCS_LANGS); do \
-		npx antora --attribute kroki-server-url=http://127.0.0.1:$(KROKI_PORT) $(if $(DOCS_BASE_URL),--url $(DOCS_BASE_URL)/$$lang) \
+		npx antora --attribute kroki-server-url=http://127.0.0.1:$(KROKI_PORT) $(if $(DOCS_BASE_URL),--url $(DOCS_BASE_URL)/$$lang --attribute page-public-site=true) \
 			antora-playbook.$$lang.yml || exit 1; \
 	done
 
