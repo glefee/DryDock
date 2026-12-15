@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/json"
@@ -88,14 +90,18 @@ func (a *Alerter) Mailer(ctx context.Context) (*notify.Mailer, string, error) {
 
 // mailProofs remembers the settings that passed a test, per administrator.
 type mailProofs struct {
-	mu   sync.Mutex
-	seen map[[32]byte]time.Time
+	mu     sync.Mutex
+	seen   map[[32]byte]time.Time
+	once   sync.Once
+	secret [32]byte
 }
 
+// key is keyed by a secret of the process, so a proof reveals nothing of the password.
 func (p *mailProofs) key(user uuid.UUID, m any, password string, stored []byte) [32]byte {
+	p.once.Do(func() { _, _ = rand.Read(p.secret[:]) })
 	settings, _ := json.Marshal(m)
-	h := sha256.New()
-	_, _ = fmt.Fprintf(h, "%s\x00%s\x00%x\x00", user, settings, sha256.Sum256([]byte(password)))
+	h := hmac.New(sha256.New, p.secret[:])
+	_, _ = fmt.Fprintf(h, "%s\x00%s\x00%d\x00%s\x00", user, settings, len(password), password)
 	h.Write(stored)
 	var out [32]byte
 	copy(out[:], h.Sum(nil))
