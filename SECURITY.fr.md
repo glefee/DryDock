@@ -6,7 +6,7 @@ Drydock détient des accès à l'ensemble d'un parc de machines. Toute faille es
 
 ## Signaler une vulnérabilité
 
-Ne pas ouvrir de ticket public. Contact de signalement : **à définir avant la première publication**.
+Ne pas ouvrir de ticket public. Le signaler en privé par [GitHub](https://github.com/glefee/DryDock/security/advisories/new) : seul le mainteneur le voit jusqu'à la publication d'un correctif.
 
 Merci d'indiquer la version concernée, les étapes de reproduction et l'impact constaté.
 

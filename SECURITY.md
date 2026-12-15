@@ -6,7 +6,7 @@ Drydock holds access to an entire fleet of machines. Any vulnerability is handle
 
 ## Reporting a vulnerability
 
-Do not open a public issue. Reporting contact: **to be defined before the first publication**.
+Do not open a public issue. Report it privately through [GitHub](https://github.com/glefee/DryDock/security/advisories/new): only the maintainer sees it until a fix is published.
 
 Please include the affected version, the steps to reproduce and the observed impact.
 
