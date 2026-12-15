@@ -21,6 +21,16 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # openapi-typescript still requires TypeScript 5.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # The types follow the major version of the Node.js runtime, set by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Version 2 needs a newer Asciidoctor.js than Antora ships.
+      - dependency-name: asciidoctor-kroki
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
