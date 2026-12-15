@@ -76,9 +76,10 @@ release: docs-embed web-build ## Build the release files into dist/: binaries, S
 	cd dist && sha256sum drydock-* > SHA256SUMS
 
 .PHONY: sbom
-sbom: web/node_modules ## Write the CycloneDX SBOMs of the server and of the web interface into dist/
+# The server SBOM is read from the built binary: the source mode cannot open a SHA-256 repository.
+sbom: web/node_modules ## Write the CycloneDX SBOMs of the server and of the web interface into dist/ (after release)
 	@mkdir -p dist
-	$(CYCLONEDX_GOMOD) app -json -licenses -main cmd/drydock -output dist/drydock-$(VERSION).go.cdx.json .
+	$(CYCLONEDX_GOMOD) bin -json -licenses -version $(VERSION) -output dist/drydock-$(VERSION).go.cdx.json dist/drydock-$(VERSION)-linux-amd64
 	cd web && npx --no-install cyclonedx-npm --omit dev --output-format JSON --output-reproducible \
 		--output-file ../dist/drydock-$(VERSION).web.cdx.json
 
