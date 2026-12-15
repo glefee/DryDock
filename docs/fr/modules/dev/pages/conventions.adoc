@@ -48,6 +48,7 @@ func Fingerprint(key ssh.PublicKey) string {
 
 * Chaque changement arrive avec ses tests unitaires, écrits avec le paquet `testing` et sous forme de table quand il y a plusieurs cas.
 * Les entrées hostiles se testent au même titre que les cas nominaux : tout ce qui vient d'une machine du parc ou d'un utilisateur.
+* Un parseur de données non fiables, sortie d'une machine ou flux public, a un test de fuzzing Go ; `make fuzz` les lance tous, `FUZZ_TIME` chacun.
 * Les tests ne dépendent ni du réseau ni de l'ordre d'exécution, et passent avec `-race`.
 * Tout écran ajouté ou modifié a un test Playwright qui rejoue le parcours utilisateur.
 
@@ -111,6 +112,7 @@ Une version se publie en poussant un tag `v<version>` : le flux `release.yml` co
 |`codeql.yml` |Analyse CodeQL du Go, du TypeScript et des flux eux-mêmes, chaque semaine et à chaque changement.
 |`scorecard.yml` |Note OpenSSF Scorecard des pratiques du dépôt, publiée avec le badge du README.
 |`dependency-review.yml` |Refuse une pull request qui ajoute une dépendance vulnérable.
+|`fuzz.yml` |Chaque semaine : deux minutes de fuzzing par parseur ; les entrées fautives sont gardées en artefact.
 |`release.yml` |Sur un tag `v*` : binaires, SBOM, sommes signées, image signée sur `ghcr.io`.
 |`pages.yml` |Sur un tag `v*` : documentation en ligne.
 |===

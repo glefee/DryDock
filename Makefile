@@ -143,6 +143,14 @@ test: ## Run the Go unit tests with the race detector
 test-db: ## Run the tests that need PostgreSQL (needs db-up)
 	@DRYDOCK_TEST_DATABASE_URL="$(DATABASE_URL)" go test -race -count=1 ./internal/store/ ./internal/server/
 
+# Each target reads untrusted input: what a machine sends back, or a public feed.
+FUZZ_TARGETS := vercmp/FuzzCompare software/FuzzParse scap/FuzzParseResults scap/FuzzParseBenchmark vulnfeed/FuzzFeeds
+FUZZ_TIME ?= 30s
+
+.PHONY: fuzz
+fuzz: ## Fuzz the parsers of untrusted input, FUZZ_TIME each
+	@$(foreach t,$(FUZZ_TARGETS),go test ./internal/$(dir $(t)) -run '^$$' -fuzz '^$(notdir $(t))$$' -fuzztime $(FUZZ_TIME) &&) true
+
 .PHONY: vuln
 vuln: ## Report known vulnerabilities reachable from the Go code
 	$(GOVULNCHECK) $(GO_PACKAGES)
