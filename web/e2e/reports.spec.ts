@@ -136,7 +136,11 @@ test('a scheduled profile is evaluated without anyone asking', async ({ page }) 
   await page.getByRole('button', { name: 'Créer la clé' }).click()
   await expect(page.getByRole('article').filter({ hasText: 'planifie' })).toBeVisible()
 
+  // Wait for the list before deciding to load the baseline, or it may be loaded twice.
+  const listed = page.waitForResponse((r) => r.url().endsWith('/api/v1/baselines') && r.request().method() === 'GET')
   await page.goto('/compliance')
+  await listed
+  await page.waitForLoadState('networkidle')
   if ((await page.getByTestId('baseline-guide-test').count()) === 0) {
     await page.getByLabel('Nom', { exact: true }).fill('guide-test')
     await page.getByLabel('Fichier SCAP').setInputFiles(BASELINE)
