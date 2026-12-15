@@ -2,41 +2,31 @@
 
 *[English version](README.md)*
 
-**Conformité et gestion des vulnérabilités pour les parcs Linux : sans agent, par SSH, auto-hébergé.**
+[![CI](https://github.com/glefee/DryDock/actions/workflows/ci.yml/badge.svg)](https://github.com/glefee/DryDock/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/glefee/DryDock/badge)](https://scorecard.dev/viewer/?uri=github.com/glefee/DryDock)
 
-Drydock évalue vos machines face à un référentiel de sécurité comme l'ANSSI BP-028, repère les vulnérabilités qui comptent et les corrige avec le code Ansible qu'il vous montre d'abord.
-Il n'a besoin d'aucun agent : un compte SSH dédié et quelques règles sudo limitées à trois scripts audités suffisent.
+Un outil libre pour suivre la sécurité d'un parc de serveurs Linux : conformité, vulnérabilités, mises à jour.
+
+Drydock se connecte aux machines en SSH, sans agent et jamais en root. Il les évalue avec OpenSCAP par rapport à un référentiel comme le guide BP-028 de l'ANSSI, relève les paquets installés et les croise avec les failles connues. Quand il faut corriger, il propose le code Ansible du référentiel : vous le lisez, et c'est ce code-là qui s'exécute.
+
+Il est partagé sous licence libre (AGPL), dans l'idée d'être utile à d'autres équipes qui gèrent beaucoup de serveurs avec peu de temps. Les retours, les questions et les contributions sont les bienvenus.
 
 ![Le tableau de bord, vue direction : verdict, indicateurs, évolution de la conformité et des CVE, machines les plus exposées, fins de support et CVE prioritaires](docs/fr/modules/ROOT/images/dashboard-direction.png)
 
-## Pourquoi Drydock
+## Ce que Drydock aide à savoir
 
-- **Une seule console pour les questions que se posent vraiment un responsable informatique, un DSI ou un RSSI.** Le parc est-il conforme ? Quelles failles sont exploitées en ce moment, et sur quelles machines ? Que faut-il redémarrer ? Qu'est-ce qui n'est plus maintenu ?
-- **Rien à installer sur les machines, hormis OpenSCAP.** Pas d'agent à déployer, à mettre à jour ni à qui faire confiance. Drydock ne se connecte jamais en `root`.
-- **Chaque correctif se lit avant de s'exécuter.** Une remédiation applique exactement le playbook affiché à l'écran, identifié par son empreinte SHA-256.
-- **Conçu pour être audité.** Drydock évalue sa propre machine hôte et publie son modèle de menaces. Son journal d'audit révèle toute altération.
+- quelles machines s'écartent du référentiel, et depuis quand ;
+- quelles failles touchent le parc, en commençant par celles qui sont déjà exploitées (catalogue KEV de la CISA, score EPSS) ;
+- quelles versions de système ne sont plus maintenues ;
+- quelles machines attendent un redémarrage.
 
-## Drydock n'est pas un SIEM
+Il aide aussi à corriger : mises à jour, correctifs du référentiel après une simulation, et dérogations justifiées, validées par une deuxième personne.
 
-Un SIEM (Splunk, Elastic, Wazuh, QRadar…) avale les journaux des machines et y cherche les traces d'une attaque. Il sert à voir ce qui se passe, au moment où ça se passe.
+## Ce que Drydock ne fait pas
 
-Drydock ne lit aucun journal. Il regarde comment les machines sont configurées et ce qui est installé dessus, et il pose des questions plus terre à terre. Ce serveur respecte-t-il le guide de l'ANSSI ? A-t-il un paquet avec une faille déjà exploitée ? Sa version de Rocky est-elle encore maintenue ? Attend-il un redémarrage depuis trois semaines ? Ensuite, il aide à corriger, et il vérifie que ça ne revient pas.
-
-L'un ne remplace pas l'autre. Drydock enverra d'ailleurs ses événements au SIEM : c'est prévu, en syslog et au format OCSF.
-
-## Pourquoi pas un outil qui existe déjà
-
-Chaque morceau du problème a déjà de bons outils. Greenbone ou Nessus trouvent les failles, mais la correction se fait ailleurs. Ansible applique très bien une configuration, sans dire si vous êtes conforme ni depuis quand vous ne l'êtes plus. OpenSCAP mesure la conformité, mais seul, il le fait une machine à la fois. Les plateformes à agent font beaucoup, à condition d'installer un agent partout, de le tenir à jour et de lui faire confiance.
-
-Drydock recolle ces morceaux, sans rien ajouter sur les machines :
-
-- il mesure avec les référentiels officiels (ANSSI BP-028, CIS, STIG) grâce à OpenSCAP, souvent déjà présent ;
-- il commence par les failles vraiment exploitées (CISA KEV, EPSS), pas par les plus gros scores CVSS ;
-- il corrige avec le code Ansible du référentiel, que vous lisez avant : c'est exactement celui-là qui s'exécute ;
-- personne ne décide seul d'une exception : une dérogation ou un risque accepté demande un deuxième avis ;
-- il passe par SSH, avec un compte sans privilèges et quelques règles sudo, jamais en root.
-
-Et il tourne chez vous, sans cloud ni licence par machine : c'est un logiciel libre, sous AGPL.
+- Ce n'est pas un SIEM. Il ne collecte pas de journaux et ne détecte pas d'attaque en cours : il travaille en amont, sur l'état des machines. Si vous avez un SIEM, les deux se complètent, et l'envoi des événements de Drydock vers un SIEM (syslog, OCSF) est prévu.
+- Il ne cherche pas les services exposés depuis le réseau : il regarde ce qui est installé et configuré, de l'intérieur.
+- Il ne gère que Linux : ni Windows, ni équipements réseau.
+- Il n'évalue pas en continu : les évaluations se lancent à la demande ou selon un planning.
 
 ## Fonctionnalités
 
@@ -55,9 +45,9 @@ Et il tourne chez vous, sans cloud ni licence par machine : c'est un logiciel li
 | **Intégration** | API REST décrite en OpenAPI, ligne de commande `drydock`, métriques Prometheus. |
 | **Interface** | Français et anglais, thèmes jour et nuit, palette de commandes (Ctrl K) et documentation intégrée. |
 
-## La sécurité dès la conception
+## La sécurité de Drydock
 
-Drydock détient les clés de tout un parc : sa propre sécurité passe en premier.
+Drydock a accès à tout un parc, alors sa propre sécurité a été traitée avec soin.
 
 - **Moindre privilège sur les machines.** Chaque règle sudo nomme ses arguments et passe les règles sudo de l'ANSSI. Il y a deux profils distincts : un audit en lecture seule, et une remédiation activée seulement là où elle est voulue. Voir [Accès SSH et sudo](docs/fr/modules/ROOT/pages/security/sudo.adoc).
 - **Pas de clé permanente sur les machines, si on le souhaite.** Drydock signe pour chaque connexion un certificat SSH valable cinq minutes, jamais pour `root`, que `sshd` trace dans son journal.
@@ -118,7 +108,7 @@ Commencez par le [guide du développeur](docs/fr/modules/dev/pages/getting-start
 
 ## Documentation
 
-La documentation utilisateur, exploitation et développement est écrite avec Antora, en [français](docs/fr) et en [anglais](docs/en). Drydock la sert aussi lui-même, sous `/docs`.
+La documentation utilisateur, exploitation et développement est écrite avec Antora, en [français](docs/fr) et en [anglais](docs/en). Drydock la sert aussi lui-même, sous `/docs`, et elle est en ligne sur https://glefee.github.io/DryDock/ pour la dernière version.
 
 ## Sécurité
 

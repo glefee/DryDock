@@ -2,41 +2,31 @@
 
 *[Version française](README.fr.md)*
 
-**Compliance and vulnerability management for Linux fleets: agentless, over SSH, self-hosted.**
+[![CI](https://github.com/glefee/DryDock/actions/workflows/ci.yml/badge.svg)](https://github.com/glefee/DryDock/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/glefee/DryDock/badge)](https://scorecard.dev/viewer/?uri=github.com/glefee/DryDock)
 
-Drydock evaluates your machines against a security baseline such as ANSSI BP-028, finds the vulnerabilities that matter, and fixes them with the Ansible code it shows you first.
-It needs no agent: a dedicated SSH account and a few sudo rules restricted to three audited scripts are enough.
+A free tool to follow the security of a fleet of Linux servers: compliance, vulnerabilities, updates.
+
+Drydock reaches the machines over SSH, with no agent and never as root. It evaluates them with OpenSCAP against a baseline such as the ANSSI BP-028 guide, lists the installed packages and matches them with known flaws. When something needs fixing, it offers the Ansible code of the baseline: you read it, and that exact code is what runs.
+
+It is shared under a free licence (AGPL), in the hope of being useful to other teams who look after many servers with little time. Feedback, questions and contributions are welcome.
 
 ![The dashboard, executive view: verdict, indicators, compliance and CVE trends, most exposed machines, ends of support and priority CVEs](docs/en/modules/ROOT/images/dashboard-direction.png)
 
-## Why Drydock
+## What Drydock helps you know
 
-- **One console for the questions an IT manager or a CISO actually asks.** Is the fleet compliant? Which flaws are exploited right now, and on which machines? What must be rebooted? What is no longer supported?
-- **Nothing to install on the machines beyond OpenSCAP.** There is no agent to deploy, update or trust. The machines are never reached as `root`.
-- **Every fix is readable before it runs.** A remediation applies the exact playbook shown on screen, identified by its SHA-256 fingerprint.
-- **Built to be audited.** Drydock evaluates its own host and has a published threat model. It also keeps a tamper-evident audit log.
+- which machines drift from the baseline, and since when;
+- which flaws affect the fleet, starting with those already exploited (the CISA KEV catalogue, the EPSS score);
+- which OS releases are no longer maintained;
+- which machines are waiting for a reboot.
 
-## Drydock is not a SIEM
+It also helps you fix: updates, fixes of the baseline after a dry run, and justified waivers, approved by a second person.
 
-A SIEM (Splunk, Elastic, Wazuh, QRadar…) swallows the logs of your machines and looks in them for traces of an attack. It shows you what is happening, while it happens.
+## What Drydock does not do
 
-Drydock reads no logs. It looks at how the machines are configured and at what is installed on them, and it asks more down-to-earth questions. Does this server follow the ANSSI guide? Does it run a package with a flaw that is already exploited? Is its Rocky release still maintained? Has it been waiting three weeks for a reboot? Then it helps you fix it, and checks that it does not come back.
-
-One does not replace the other. Drydock will in fact send its events to your SIEM: syslog and OCSF output is planned.
-
-## Why not a tool that already exists
-
-Each piece of the problem already has good tools. Greenbone or Nessus find the flaws, but fixing them happens somewhere else. Ansible applies a configuration very well, without telling you whether you are compliant, or since when you are not. OpenSCAP measures compliance, but on its own, one machine at a time. Agent-based platforms do a lot, as long as you install an agent everywhere, keep it up to date and trust it.
-
-Drydock puts those pieces back together, without adding anything to the machines:
-
-- it measures against official baselines (ANSSI BP-028, CIS, STIG) with OpenSCAP, which is often already there;
-- it starts with the flaws that are actually exploited (CISA KEV, EPSS), not with the highest CVSS scores;
-- it fixes with the Ansible code of the baseline, which you read first: that exact code is what runs;
-- nobody decides an exception alone: a waiver or an accepted risk needs a second opinion;
-- it goes through SSH, with an unprivileged account and a few sudo rules, never as root.
-
-And it runs on your premises, with no cloud and no per-machine licence: it is free software, under the AGPL.
+- It is not a SIEM. It collects no logs and detects no attack under way: it works upstream, on the state of the machines. If you have a SIEM, the two go together, and sending the Drydock events to a SIEM (syslog, OCSF) is planned.
+- It does not look for exposed services from the network: it looks at what is installed and configured, from the inside.
+- It handles Linux only: no Windows, no network devices.
+- It does not evaluate continuously: evaluations run on demand or on a schedule.
 
 ## Features
 
@@ -55,9 +45,9 @@ And it runs on your premises, with no cloud and no per-machine licence: it is fr
 | **Integration** | REST API described in OpenAPI, `drydock` command line, Prometheus metrics. |
 | **Interface** | French and English, day and night themes, a command palette (Ctrl K) and the documentation built in. |
 
-## Security by design
+## The security of Drydock
 
-Drydock holds the keys to a whole fleet, so its own security comes first.
+Drydock has access to a whole fleet, so its own security was handled with care.
 
 - **Least privilege on the machines.** Each sudo rule names its arguments and passes the ANSSI rules on sudo. There are two separate profiles: read-only audit, and remediation only where it is wanted. See [SSH access and sudo](docs/en/modules/ROOT/pages/security/sudo.adoc).
 - **No permanent key on the machines, if you wish.** For each connection Drydock signs an SSH certificate valid for five minutes, never for `root`, which `sshd` records in its log.
@@ -118,7 +108,7 @@ Start with the [developer guide](docs/en/modules/dev/pages/getting-started.adoc)
 
 ## Documentation
 
-The user, operator and developer documentation is written with Antora, in [French](docs/fr) and [English](docs/en). It is also served by Drydock itself under `/docs`.
+The user, operator and developer documentation is written with Antora, in [French](docs/fr) and [English](docs/en). It is also served by Drydock itself under `/docs`, and online at https://glefee.github.io/DryDock/ for the latest version.
 
 ## Security
 
