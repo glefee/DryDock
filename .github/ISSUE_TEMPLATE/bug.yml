@@ -1,0 +1,23 @@
+name: Bug
+description: Something does not work as described / Quelque chose ne marche pas comme décrit
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: drydock version, or the image tag
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / Ce qui se passe
+      description: Steps to reproduce, what you expected, what you got. Remove host names, addresses and secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      render: text
