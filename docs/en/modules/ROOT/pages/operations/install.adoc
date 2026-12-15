@@ -44,6 +44,13 @@ cosign verify ghcr.io/<organisation>/drydock@sha256:<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ----
 
+The binaries and SBOMs also carry a SLSA provenance attestation, which says which workflow built them and from which commit. With the https://cli.github.com/[GitHub CLI]:
+
+[source,shell]
+----
+gh attestation verify drydock-<version>-linux-amd64 --repo <repository>
+----
+
 Always name the image by its digest, not by its tag: a tag can be moved, a digest cannot.
 
 The SBOM of the server is also attached to the image, as a signed attestation:

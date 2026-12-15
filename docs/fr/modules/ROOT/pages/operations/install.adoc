@@ -44,6 +44,13 @@ cosign verify ghcr.io/<organisation>/drydock@sha256:<empreinte> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ----
 
+Les binaires et les SBOM portent aussi une attestation de provenance SLSA, qui dit quel workflow les a construits et à partir de quel commit. Avec la https://cli.github.com/[CLI GitHub] :
+
+[source,shell]
+----
+gh attestation verify drydock-<version>-linux-amd64 --repo <repository>
+----
+
 Désignez toujours l'image par son empreinte, pas par son étiquette : une étiquette peut être déplacée, une empreinte non.
 
 Le SBOM du serveur est aussi attaché à l'image, sous forme d'attestation signée :

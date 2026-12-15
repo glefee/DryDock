@@ -18,6 +18,7 @@ jobs:
       contents: write # the GitHub release
       packages: write # the image on ghcr.io
       id-token: write # keyless Sigstore signatures
+      attestations: write # SLSA provenance of the release files
     env:
       VERSION: ${{ github.ref_name }}
       IMAGE: ghcr.io/${{ github.repository_owner }}/drydock
@@ -51,6 +52,11 @@ jobs:
 
       - name: Sign the checksums
         run: make release-sign VERSION="$VERSION"
+
+      - name: Attest the provenance of the release files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/drydock-*
 
       - name: Build and push the image for amd64 and arm64
         env:
