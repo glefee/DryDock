@@ -127,7 +127,6 @@ test('finds the vulnerabilities of a machine, the exploited one first', async ({
 test('a risk is accepted by two persons and leaves the count', async ({ page, browser, problems }) => {
   await signIn(page, 'admin', '/vulnerabilities/CVE-2026-0003')
   await expect(page.getByTestId('vuln-verdict')).toContainText(/\d+ machines? à traiter/)
-  const before = Number((await page.getByTestId('vuln-verdict').innerText()).match(/(\d+) machines? à traiter/)?.[1])
 
   await page.getByLabel('Machine', { exact: true }).selectOption({ label: 'srv-vuln-01' })
   await page.getByLabel('Justification').fill('Machine sans compte local autre que les administrateurs.')
@@ -148,9 +147,14 @@ test('a risk is accepted by two persons and leaves the count', async ({ page, br
 
   await page.reload()
   await expect(page.getByTestId('affected').getByRole('row').filter({ hasText: 'srv-vuln-01' })).toContainText('Risque accepté')
+  // The count is read with the list it summarises: a refresh of the advisories may still be matching other machines.
   const text = await page.getByTestId('vuln-verdict').innerText()
-  const after = text.includes('Aucune machine') ? 0 : Number(text.match(/(\d+) machines? à traiter/)?.[1])
-  expect(after).toBe(before - 1)
+  const counted = text.includes('Aucune machine') ? 0 : Number(text.match(/(\d+) machines? à traiter/)?.[1])
+  const open = await page
+    .getByTestId('affected')
+    .locator('tbody tr')
+    .evaluateAll((rows) => new Set(rows.filter((row) => !row.querySelector('td .hint')).map((row) => row.querySelector('td a')?.textContent)).size)
+  expect(counted).toBe(open)
   await expect(page.getByTestId('vuln-verdict')).toContainText('1 risque accepté')
 })
 
